@@ -125,6 +125,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 .figure-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .figure-scroll > a { display: block; background: white; }
 .research-figure img { display: block; width: 100%; height: auto; }
+.oscillator-figure { width: 100%; margin-inline: 0; transform: none; }
+.oscillator-figure > a { display: block; }
 .research-figure figcaption { max-width: 760px; margin: 20px auto 0; color: var(--muted); }
 .research-figure a, .post-sources a { text-decoration-color: currentColor; }
 .results-table { overflow-x: auto; margin: 24px 0; }

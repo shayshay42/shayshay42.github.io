@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en" data-enamel="red">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="A preliminary CIFAR-10 experiment in endpoint distillation and parallel integration of a coupled-oscillator reservoir.">
+  <title>Distilling a flow-matching generator into coupled oscillators &mdash; Shayan Hajhashemi</title>
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../style.css">
+  <script src="../theme.js" defer></script>
+  <script src="../analytics.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="page article-page">
+    <header class="site-header article-nav">
+      <a href="../index.html">Shayan Hajhashemi</a>
+      <nav class="site-nav" aria-label="Main">
+        <a href="../index.html#notebook">Notes</a>
+        <a href="../index.html#projects">Projects</a>
+        <span class="nav-group"><a href="../index.html#publications">Publications</a> (<a href="https://scholar.google.com/citations?hl=en&amp;user=uW3aYOcAAAAJ" aria-label="Google Scholar">scholar</a>)</span>
+        <a href="https://mila.quebec/en/directory/shayan-hajhashemi">Mila</a>
+        <span class="nav-group"><a href="https://github.com/shayshay42">GitHub</a> (<a href="https://github.com/carlangle">carlangle</a>)</span>
+        <a href="https://ca.linkedin.com/in/hshay">LinkedIn</a>
+        <span class="nav-group">CV (<a href="../assets/cv/shayan-hajhashemi-cv-en.pdf?v=20261107" hreflang="en" type="application/pdf" aria-label="English CV (PDF)" download>EN</a>/<a href="../assets/cv/shayan-hajhashemi-cv-fr.pdf?v=20261107" hreflang="fr" type="application/pdf" aria-label="French CV (PDF)" download>FR</a>)</span>
+      </nav>
+    </header>
+    <main id="main">
+      <article class="blog-post">
+        <header class="post-header">
+          <p class="muted">Preliminary research note &middot; November 2026</p>
+          <h1>Distilling a flow-matching generator into coupled oscillators</h1>
+        </header>
+        <p>Unconventional AI generated images with simulated oscillators in <a href="https://unconv.ai/blog/introducing-un-0-generating-images-with-coupled-oscillators/">Un-0</a>. Could I train an oscillator reservoir to draw the same image as a flow-matching model?</p>
+        <figure class="research-figure oscillator-figure">
+          <a href="../assets/oscillator-distill/graphical-abstract.png" aria-label="Open the full-size graphical abstract">
+            <img src="../assets/oscillator-distill/graphical-abstract.png" width="1290" height="964" alt="The teacher’s dog image and the fixed reservoir’s blurred prediction are compared pixel by pixel. Below, a parallel scan composes linearized time steps.">
+          </a>
+          <figcaption>Both images use the same held-out noise seed and the CIFAR-10 dog label.</figcaption>
+        </figure>
+        <p>On CIFAR-10, I gave the <a href="https://github.com/David-cripto/RealUID">RealUID teacher</a> and 4,096 simulated oscillators the same noise and class label. I trained a decoder to recover the teacher’s image from the final phase differences. On 5,000 held-out inputs, adding the fixed reservoir worsened clean-FID from 163.89 to 212.19. The trainable oscillator model produced just six distinct images.</p>
+        <p>I trained with ten serial Euler steps, then tested a parallel associative scan that composes linearized updates across time. With learned couplings, the scan cut 40-step oscillator inference from 0.92 to 0.50 ms on an RTX 4090. At ten steps, Euler was faster for both inference and gradient computation.</p>
+      </article>
+    </main>
+    <footer class="site-footer"><a href="../index.html#notebook">&larr; Back to the notebook</a><span>Shayan Hajhashemi</span></footer>
+  </div>
+</body>
+</html>
