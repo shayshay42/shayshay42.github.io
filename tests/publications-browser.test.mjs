@@ -12,7 +12,6 @@ const articles = {
   'latent-space': {status: 'Under review at Nature Computational Science', href: 'https://doi.org/10.64898/2026.03.04.709512'},
   'aistats-submission': {status: 'Under review at AISTATS 2027', date: '2026-10-07'},
   'iclr-submission': {status: 'Withdrawn from ICLR 2027', href: 'https://openreview.net/forum?id=fqiN6Vyw5F', date: '2026-09-18'},
-  'multimodal-world-models': {status: 'Under review at AISTATS 2027', date: '2026-10-07'},
   'weld-draft': {status: 'Research draft', authors: 'Cedrique Shum-Tim, Shayan Hajhashemi, Amin Emad, Satya Prakash.'},
   'neutrophil-traps': {status: 'Preprint v1', href: 'https://doi.org/10.64898/2026.10.23.761387', date: '2026-10-28'},
   'ror-myelo': {status: 'Under review at Cancer Discovery', href: 'https://doi.org/10.64898/2026.10.01.755741'},
@@ -42,7 +41,7 @@ const codeLinks = [
   }
 ];
 const mainPaperIds = ['qsp-biomarkers', 'diffdose', 'latent-space', 'aistats-submission',
-  'iclr-submission', 'multimodal-world-models', 'weld-draft'];
+  'iclr-submission', 'weld-draft'];
 const auxiliaryIds = ['neutrophil-traps', 'ror-myelo', 'immune-phenotype', 'nanobody'];
 const talkIds = ['weak-form-distillation-talk', 'cross-modal-virtual-brain', 'real-mvp-talk'];
 

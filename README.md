@@ -136,7 +136,6 @@ On October 14, 2026, the author authorized publishing the titles previously with
 
 - WAR: submitted October 7, 2026; under review at AISTATS 2027.
 - Predators, Prey, and Sloppy Parameters (OIL): withdrawn from ICLR 2027, as confirmed by the author on November 7, 2026; originally submitted September 18, 2026. Shayan Hajhashemi is a co-first author. The title links to the [OpenReview forum](https://openreview.net/forum?id=fqiN6Vyw5F), with a separate [PDF link](https://openreview.net/pdf?id=fqiN6Vyw5F).
-- Multimodal World Models: Alignment, Prediction, and Control: Mahta Ramezanian-Panahi, Shayan Hajhashemi, Irina Rish; submitted October 7, 2026; under review at AISTATS 2027.
 - DiffDose: submitted September 13, 2026; under review at *npj Systems Biology and Applications*.
 - Latent Space Thermodynamic Model: submitted March 6, 2026; under review at *Nature Computational Science*.
 - QSP explainability: accepted for publication in *npj Precision Oncology*, confirmed by the author on November 5, 2026. Originally submitted September 11, 2025; no acceptance date, DOI, or published volume is asserted.
