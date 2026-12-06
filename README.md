@@ -232,12 +232,9 @@ Run it against the nested Pages route after changing the export or asset paths.
 
 The Stereogram Runner card opens `projects/stereogram-runner/`. The source folder is
 still named `stereogram-studio`, but its current app is Stereogram Runner: a
-dinosaur game inside a moving multicolor autostereogram.
-Space or ↑ starts and jumps. Hold ↓ to crouch or press it in midair to drop faster.
-Rotate a phone to landscape to fill the viewport. Tap the playfield to start,
-then tap to jump. Hold Duck to crouch or drop faster. The course speeds up, with
-shorter gaps between obstacles and low birds that require a crouch.
-Dots, Depth map, and Model show the same side-on desert course. Align rings gives a stationary disc for practice and remembers the chosen display spacing. The viewing guide offers depth strength, optional shimmer, and a comparison between exact and echo-reduced patterns. The dot field shimmers by default before play and while running. Pause freezes it, and reduced-motion users start with steady dots.
+keyboard-controlled dinosaur game inside a moving multicolor autostereogram.
+Space or ↑ starts and jumps; pause and the viewing guide preserve game state.
+The guide reveals a matching 3D snapshot and offers depth/spacing calibration.
 Gameplay, rendering, and the personal-best score remain in the visitor's browser.
 
 The separate app retains its Sites/Vinext build and adds `npm run build:pages`
