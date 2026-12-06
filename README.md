@@ -232,8 +232,10 @@ Run it against the nested Pages route after changing the export or asset paths.
 
 The Stereogram Runner card opens `projects/stereogram-runner/`. The source folder is
 still named `stereogram-studio`, but its current app is Stereogram Runner: a
-keyboard-controlled dinosaur game inside a moving multicolor autostereogram.
-Space or ↑ starts and jumps; pause and the viewing guide preserve game state.
+dinosaur game inside a moving multicolor autostereogram.
+Space or ↑ starts and jumps. On a phone, rotate to landscape and tap once
+to start. Tap the playfield again to jump. The full course keeps its original
+8:3 proportions. Pause and the viewing guide preserve game state.
 The guide reveals a matching 3D snapshot and offers depth/spacing calibration.
 Gameplay, rendering, and the personal-best score remain in the visitor's browser.
 
@@ -244,7 +246,10 @@ movies, sample outputs, source maps, server code, configuration, and credentials
 are excluded. The stereogram worker resolves relative to the emitted app bundle,
 so the app works at its nested Pages URL. A static-only link returns to the notebook.
 
-To refresh the app from its separate source checkout:
+The published game uses the original export from `982f51f`. Its touch controls
+live in `projects/stereogram-runner/mobile.js` and `mobile.css`. The separate
+`stereogram-studio` checkout contains a later game design. To replace the game
+with a new export, use:
 
 ```sh
 node tools/sync-stereogram-runner.mjs ../stereogram-studio

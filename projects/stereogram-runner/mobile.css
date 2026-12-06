@@ -1,0 +1,56 @@
+body:has(.runner-shell[data-mobile-landscape]) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body:has(.runner-shell[data-mobile-landscape]) .notebook-navigation,
+.runner-shell[data-mobile-landscape] .site-header {
+  display: none;
+}
+
+.runner-shell[data-mobile-landscape] {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+}
+
+.runner-shell[data-mobile-landscape] .playfield {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  aspect-ratio: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Both of the original worker's quality levels depict the same 8:3 camera. */
+.runner-shell[data-mobile-landscape] .playfield canvas {
+  width: min(100vw, calc(100dvh * 8 / 3));
+  height: min(100dvh, 37.5vw);
+}
+
+.runner-shell[data-mobile-landscape] .fullscreen-hud {
+  position: absolute;
+  top: max(2px, env(safe-area-inset-top));
+  right: max(6px, env(safe-area-inset-right));
+  bottom: auto;
+  left: auto;
+  transform: none;
+  display: flex;
+  align-items: center;
+  padding: 0 4px 0 10px;
+  gap: 6px;
+  color: #d8e7ba;
+  background: #21362bee;
+  border-radius: 6px;
+  font: 12px ui-monospace, monospace;
+}
+
+.runner-shell[data-mobile-landscape] .fullscreen-hud button {
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
+}
