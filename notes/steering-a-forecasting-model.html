@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#ffffff">
-  <meta name="description" content="Activation steering in PANDA and a small world model for planning edits to its internal activations.">
+  <meta name="description" content="Looking for bifurcations inside looped language models: from PANDA to Huginn-0125's two-stage period-2 cascade and a blue-sky Koopman controller for latent dynamics.">
   <title>Looking for a bifurcation inside an LLM &mdash; Shayan Hajhashemi</title>
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../style.css">
@@ -32,42 +32,37 @@
     </header>
     <main id="main">
       <article class="blog-post panda-post">
-        <header class="post-header"><p class="muted">Research note &middot; Draft &middot; September 2026</p><h1>Looking for a bifurcation inside an LLM</h1></header>
-        <p>Wouldn&rsquo;t it be interesting if a small change inside a time-series foundation model could push it through a bifurcation? I imagined a knob that could turn a fading disturbance into a sustained oscillation.</p>
-        <p>I used <a href="https://github.com/abao1999/panda">PANDA</a>, a pretrained forecasting transformer. This led me toward a second question: could a small world model learn how to steer its internal activations?</p>
+        <header class="post-header">
+          <p class="muted">Research note &middot; September 2026 &middot; Updated December 2026</p>
+          <h1>Looking for a bifurcation inside an LLM</h1>
+        </header>
 
-        <section aria-labelledby="intuition-title">
-          <h2 id="intuition-title">A knob for dynamics</h2>
-          <p>A Hopf bifurcation was the starting idea. The toy system below illustrates a related discrete transition: a parameter changes whether motion decays or persists.</p>
-          <figure class="research-figure panda-figure panda-single">
-            <a href="../assets/panda-steering/toy-phase.png" target="_blank" rel="noopener" aria-label="Open the full-size toy phase portrait"><img src="../assets/panda-steering/toy-phase.png" width="1100" height="960" decoding="async" alt="Toy trajectories spiral toward the origin or approach a repeating orbit at different parameter values."></a>
-            <figcaption>A toy system changes from contraction to a repeating orbit.</figcaption>
-          </figure>
-          <p>In PANDA, I added a direction \(v\) to an activation \(h\), with strength \(\alpha\):</p>
-          <div class="math-display" tabindex="0" role="region" aria-label="Activation steering update">
-            \[h_{\mathrm{edited}}=h+\alpha v.\]
-          </div>
-          <figure class="research-figure panda-figure">
-            <a href="../assets/panda-steering/panda-cycle.png" target="_blank" rel="noopener" aria-label="Open the full-size PANDA cycle example"><img src="../assets/panda-steering/panda-cycle.png" width="1280" height="880" loading="lazy" decoding="async" alt="PANDA forecasts a cycle after an activation edit. The unedited forecast stays nearly flat for the same noise input."></a>
-            <figcaption>A linear output-head edit adds a cycle to the forecast from the same noise input.</figcaption>
-          </figure>
-          <p>I chose the edit through the head&rsquo;s pseudoinverse to add the desired waveform. I then fed predictions into the next forecast and repeated the edit. The feedback runs produced no sustained-cycle candidates.</p>
-        </section>
+        <p>In September, I tried pushing a pretrained forecasting transformer (<a href="https://github.com/abao1999/panda">PANDA</a>) into a sustained oscillation with activation edits and a small <a href="https://arxiv.org/abs/2606.20104">world model</a>. Single-shot edits added clean waveforms, yet closed-loop feedback never produced a true bifurcation, in part because a standard transformer changes weights at every layer.</p>
 
-        <section aria-labelledby="world-model-title">
-          <h2 id="world-model-title">A world model of the model</h2>
-          <p>Inspired by <a href="https://arxiv.org/abs/2606.20104">sensorimotor world models</a>, I compressed activations into 64 coordinates. A forward model predicted how edits changed later activations. An inverse model learned to recover the edit from that change.</p>
-          <p>A planner used this smaller model to choose edits toward a target. Each step advanced through transformer layers.</p>
-          <figure class="research-figure panda-figure">
-            <div class="panda-panels">
-              <a href="../assets/panda-steering/activation-control.png" target="_blank" rel="noopener" aria-label="Open the reachable-activation control results"><img src="../assets/panda-steering/activation-control.png" width="1100" height="880" loading="lazy" decoding="async" alt="PCA planning reaches activation targets more closely than SMWM. Direct PANDA optimization has the lowest error."></a>
-              <a href="../assets/panda-steering/waveform-control.png" target="_blank" rel="noopener" aria-label="Open the requested-waveform control results"><img src="../assets/panda-steering/waveform-control.png" width="1100" height="880" loading="lazy" decoding="async" alt="Learned controllers leave waveform error near the unedited baseline. Direct PANDA optimization reduces it."></a>
-            </div>
-            <figcaption>Each dot is one seed&rsquo;s median error ratio over 128 inputs. A ratio of one matches the unedited error.</figcaption>
-          </figure>
-          <p>PCA planning reduced median error toward an activation target by about 94–95%. The learned representation reduced it by about 26–27%. Both struggled to produce a requested waveform. Direct optimization through PANDA reached it more closely, at greater computational cost.</p>
-          <p>Can we learn an activation space where a desired change in behavior becomes a predictable trajectory?</p>
-        </section>
+        <figure class="research-figure oscillator-figure">
+          <a href="../assets/panda-steering/panda-cycle-compact.png" aria-label="Open the full-size PANDA cycle example">
+            <img src="../assets/panda-steering/panda-cycle-compact.png" width="1680" height="780" decoding="async" alt="PANDA forecasts a flat trace from white-noise input when unedited, and a repeating cycle after a single linear edit to its output head.">
+          </a>
+          <figcaption>A linear edit to PANDA&rsquo;s output head turns a flat white-noise forecast (gray) into a repeating cycle (blue), but feeding predictions back in never sustained an autonomous oscillation.</figcaption>
+        </figure>
+
+        <p>Looped language models such as <a href="https://arxiv.org/abs/2502.05171">Huginn-0125</a> and <a href="https://arxiv.org/abs/2510.25741">Ouro</a> change that geometry. By repeating the same shared block at each pass, they turn the residual stream into an autonomous map, \(s_{r+1} = F(s_r; e)\), where fixed points, limit cycles, and spectra are literal rather than metaphorical. My starting question was whether flipping an answer under factual knowledge conflict works like a textbook two-well bifurcation. Sweeping token interpolation, activation steering, and prompt re-reading on Huginn-0125 showed something cleaner: under normal operation (\(\gamma = 1\)), switching stays strictly stable with no hysteresis, follows linear response closely, and erases one-shot nudges. Real bifurcations appear only when we weaken how strongly the loop re-reads the prompt. Even then, the model does not crash at once&mdash;it first locks onto a large period-2 cycle that still outputs coherent, prompt-faithful text, before a secondary complex instability drives it into chaos and wipes out the prompt, even with activation norms held fixed.</p>
+
+        <figure class="research-figure oscillator-figure">
+          <a href="../assets/panda-steering/looped-cascade-schematic.png" aria-label="Open the full-size looped transformer cascade schematic">
+            <img src="../assets/panda-steering/looped-cascade-schematic.png" width="1776" height="1308" loading="lazy" decoding="async" alt="Word-free schematic of a looped transformer core re-reading a prompt embedding through coupling gamma, followed by three regimes as gamma decreases: blue trajectories spiraling to one fixed point with eigenvalues inside the unit circle and a sharp output bar; green ping-pong trajectories between two states with a real eigenvalue crossing minus one while the output bar stays sharp; and red chaotic trajectories with complex eigenvalues outside the unit circle and a flat noisy output distribution.">
+          </a>
+          <figcaption>Top: a shared recurrent block re-reads the prompt embedding \(e\) through coupling \(\gamma\). Bottom: weakening \(\gamma\) shifts Huginn-0125 from a contractive fixed point that erases one-shot nudges (blue), into a period-2 cycle whose output stays sharp (green), and finally into complex chaos and prompt amnesia (red).</figcaption>
+        </figure>
+
+        <p>That split between a wildly oscillating residual stream and a calm output points to a broader problem. As test-time compute moves from visible text chains into hidden loops, static probes and token-level checks miss how a model reasons, and local Jacobians hold only near a fixed point. The blue-sky bet is a small, residual-audited Koopman world model of the residual stream&mdash;checked against exact Jacobians and shuffled baselines so spurious modes cannot slip through. In that lifted linear space, we could forecast early trajectories, spot spectral spread before chaotic collapse, and steer latent reasoning along predictable paths without harming fluency or cached memory.</p>
+
+        <figure class="research-figure oscillator-figure">
+          <a href="../assets/panda-steering/koopman-control-schematic.png" aria-label="Open the full-size Koopman latent control schematic">
+            <img src="../assets/panda-steering/koopman-control-schematic.png" width="1776" height="732" loading="lazy" decoding="async" alt="Word-free schematic showing curved nonlinear latent trajectories lifted via psi into linear Koopman coordinates K inside a safe dashed circle, where a red vector nudge steers the linear flow and feeds control back as u_r, shifting a sharp output token bar while leaving a row of cached memory blocks intact.">
+          </a>
+          <figcaption>Blue-sky control picture: a residual-audited Koopman lift \(\psi\) maps curved early-loop dynamics into linear coordinates \(K\), where a bounded control \(u_r\) shifts the output cleanly while keeping cached memory intact.</figcaption>
+        </figure>
       </article>
     </main>
     <footer class="site-footer"><a href="../index.html#notebook">&larr; Back to the notebook</a><span>Shayan Hajhashemi</span></footer>
