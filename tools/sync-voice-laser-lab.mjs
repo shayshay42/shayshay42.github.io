@@ -7,18 +7,18 @@ import { fileURLToPath } from 'node:url';
 import { addSiteAnalytics } from './site-analytics.mjs';
 
 const input = process.argv[2];
-if (!input) throw new Error('Provide the Voice Laser Lab source directory.');
+if (!input) throw new Error('Provide the Sound2Image source directory.');
 const source = path.resolve(input);
 const metadata = JSON.parse(await readFile(path.join(source, 'package.json'), 'utf8'));
 if (metadata.name !== 'voice-laser-lab' || !metadata.scripts?.['build:pages']) {
-  throw new Error('This directory does not contain the Voice Laser Lab Pages build.');
+  throw new Error('This directory does not contain the Sound2Image Pages build.');
 }
 const result = spawnSync('npm', ['run', 'build:pages'], {cwd: source, stdio: 'inherit'});
 if (result.error) throw result.error;
 if (result.status !== 0) process.exit(result.status ?? 1);
 const output = path.join(source, 'dist-pages');
 const html = await readFile(path.join(output, 'index.html'), 'utf8');
-if (!html.includes('Voice / Laser Lab')) throw new Error('The export has no Voice Laser Lab entry page.');
+if (!html.includes('<title>Sound2Image</title>')) throw new Error('The export has no Sound2Image entry page.');
 
 const destination = fileURLToPath(new URL('../projects/voice-laser-lab/', import.meta.url));
 await mkdir(destination, {recursive: true});

@@ -1,8 +1,8 @@
-Voice Laser Lab
+Sound2Image
 Copyright (C) 2026 Shayan Hajhashemi
 SPDX-License-Identifier: AGPL-3.0-or-later
 
-You may redistribute and modify the Voice Laser Lab application under version 3
+You may redistribute and modify the Sound2Image application under version 3
 of the GNU Affero General Public License, or (at your option) any later version.
 Third-party software, artwork, quotations, and the human model retain their
 own terms. Credits and upstream sources are in SOURCE.md and the release's

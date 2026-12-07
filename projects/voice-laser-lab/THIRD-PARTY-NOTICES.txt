@@ -1,4 +1,4 @@
-Voice Laser Lab — third-party notices
+Sound2Image — third-party notices
 
 ---
 
@@ -10,7 +10,7 @@ Sketch of Yasmine Hamdan by John Berger. Image source: Hummus for Thought, “Li
 
 ---
 
-The kick, snare, and hi-hat are original synthesized one-shots for Voice Laser Lab.
+The kick, snare, and hi-hat are original synthesized one-shots for Sound2Image.
 
 ---
 

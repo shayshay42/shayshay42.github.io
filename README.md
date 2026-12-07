@@ -49,7 +49,7 @@ Visit http://localhost:4173. No build or npm install is required. Typography use
 - `assets/publications.bib`: full-author BibTeX citations for eleven papers/manuscripts and three presentations.
 - `assets/cv/`: downloadable English and French CVs, with editable LaTeX sources in `source/`.
 - `math.js`: shared LaTeX rendering for all `.blog-post` articles.
-- `project-models.js`: 3D project logos, including the Voice Laser Lab trace board and small voice icons.
+- `project-models.js`: 3D project logos, including the Sound2Image trace board and small voice icons.
 - `project-viewer.js`: lazy, on-demand logo rendering and pointer/focus tilt.
 - `assets/projects/`: rendered logo previews for loading, no-JavaScript, and no-WebGL views.
 - `theme.js`: shared enamel theme and matching sweater colors, with the choice persisted across the site.
@@ -163,18 +163,18 @@ The shared navigation links to Notes, Projects, Publications ([scholar](https://
 
 ## Project cards
 
-The homepage Projects section lists [Voice Laser Lab](projects/voice-laser-lab/), [Stereogram Runner](projects/stereogram-runner/), [Molecular Game of Life](projects/molecular-game-of-life/), [Read the Room](https://readtheroom.site/), [Rizome Biotech](https://www.rizomebiotech.ai/), [Finch by Cliqity](https://cliqity.org/), and [Toil Exchange](projects/toil-exchange/), in that order. Toil Exchange offers a downloadable [agent skill](skills/toil-exchange/SKILL.md). Read the Room also links to [Soud Al Kharusi's development story](https://soudkharusi.com/projects/readtheroom-app/). External card descriptions follow those project websites.
+The homepage Projects section lists [Sound2Image](projects/voice-laser-lab/), [Stereogram Runner](projects/stereogram-runner/), [Molecular Game of Life](projects/molecular-game-of-life/), [Read the Room](https://readtheroom.site/), [Rizome Biotech](https://www.rizomebiotech.ai/), [Finch by Cliqity](https://cliqity.org/), and [Toil Exchange](projects/toil-exchange/), in that order. Toil Exchange offers a downloadable [agent skill](skills/toil-exchange/SKILL.md). Read the Room also links to [Soud Al Kharusi's development story](https://soudkharusi.com/projects/readtheroom-app/). External card descriptions follow those project websites.
 
-The logos use real geometry: Read the Room's chameleon, Rizome's branching medallion, and a molecular glider. Voice Laser Lab has a cream board with a raised Lissajous trace and one direct laser beam. Small mouth, music-note, and megaphone icons sit beside it. Stereogram Runner places an extruded pixel dinosaur and cactus in front of a separate stereogram print. Its pixel masks come from Chromium's offline runner, with the BSD license and source record in `assets/projects/`. The rear image encodes the same dinosaur as a parallel-view stereogram. The external brand references are the sites' [chameleon mark](https://readtheroom.site/images/RTR-logo_Aug2025.png) and [Rizome mark](https://www.rizomebiotech.ai/favicon.png).
+The logos use real geometry: Read the Room's chameleon, Rizome's branching medallion, and a molecular glider. Sound2Image has a cream board with a raised Lissajous trace and one direct laser beam. Small mouth, music-note, and megaphone icons sit beside it. Stereogram Runner places an extruded pixel dinosaur and cactus in front of a separate stereogram print. Its pixel masks come from Chromium's offline runner, with the BSD license and source record in `assets/projects/`. The rear image encodes the same dinosaur as a parallel-view stereogram. The external brand references are the sites' [chameleon mark](https://readtheroom.site/images/RTR-logo_Aug2025.png) and [Rizome mark](https://www.rizomebiotech.ai/favicon.png).
 
 The Finch card loads a local mesh with the original wire crossings, beak, and separate eye. It uses a polished gunmetal finish on the notebook’s cream background. [Cliqity’s original glass model](https://cliqity.org/media/finch.glb)
 
 Cards are ordinary links with decorative 3D views. The scenes initialize near the viewport, tilt with the pointer or keyboard focus, and remain still when idle or when reduced motion is requested. Touch gestures retain normal link and page scrolling behavior. Local PNGs preserve the appearance when JavaScript or WebGL is unavailable. The Stereogram Runner card also keeps its fallback visible until its texture loads, or if that load fails. Brand colors stay fixed when the notebook enamel changes. Re-render the previews if the geometry or lighting changes.
 
-## Voice Laser Lab
+## Sound2Image
 
-The Voice Laser Lab card opens `projects/voice-laser-lab/`, a static browser build
-of the separate Voice Laser Lab project. Sound drives a six-mode membrane model;
+The Sound2Image card opens `projects/voice-laser-lab/`, a static browser build
+of the separate Sound2Image project. Sound drives a six-mode membrane model;
 a small mirror reflects the laser onto a projection wall. Demo tones, local
 audio files, microphone input, recording, replay, and session ZIP export run in
 the visitor's browser. Microphone input requires HTTPS and permission; demo tones
@@ -183,7 +183,7 @@ not a physical laser controller or calibrated acoustic measurement.
 
 Choose **Strudel** to live-code the sound that drives the laser. The optional **Piano melody (online)** preset loads piano samples when played. The lab footer links to the [corresponding source ZIP](projects/voice-laser-lab/source.zip) and [AGPL-3.0-or-later license](projects/voice-laser-lab/LICENSE.txt) for the application code.
 
-The **Draw a sound** link opens the inverse solver. Visitors can draw, select an outline from an image, download a fitted mono WAV or target coordinates, and replay the waveform through the same simulator.
+The **Image2Sound** section below the simulator contains the inverse solver. Visitors can draw, select an outline from an image, download a fitted mono WAV or target coordinates, and replay the waveform through the same simulator.
 
 The source project retains its Sites/Vinext build and has a separate
 `npm run build:pages` export. The website contains only `dist-pages/` output,
@@ -217,7 +217,7 @@ PLAYWRIGHT_MODULE=/path/to/playwright/index.mjs BROWSER_CHANNEL=chrome node tool
 The helper renders a 720×440 still through the actual card viewer. The same helper
 accepts `readtheroom`, `rizome`, `mol-cgl`, `stereogram-runner`, `cliqity`, and `toil-exchange` when their geometry changes.
 
-With a local server running, the browser checks cover the Voice Laser Lab card, keyboard
+With a local server running, the browser checks cover the Sound2Image card, keyboard
 navigation, reduced motion, PNG fallbacks, nested app assets, and demo playback:
 
 ```sh
@@ -264,7 +264,7 @@ The tilted thumbnail is a decorative view of that image.
 
 Regenerate the texture with `node tools/generate-stereogram-card.mjs`. This needs
 Sharp, either installed as `sharp` or supplied through `SHARP_MODULE`. The script
-also uses Sharp from the neighboring Voice Laser Lab checkout when available.
+also uses Sharp from the neighboring Sound2Image checkout when available.
 It checks exact correspondence pairs and distinct near/far repetition periods,
 and writes the depth map and checksum metadata alongside the texture.
 Then run `tools/render-project-logo.mjs stereogram-runner` with the usual

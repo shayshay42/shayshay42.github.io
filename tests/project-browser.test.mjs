@@ -7,13 +7,13 @@ const base = (process.env.BASE_URL || 'http://127.0.0.1:4173').replace(/\/$/, ''
 const app = `${base}/projects/voice-laser-lab/`;
 const selector = '[data-project="voice-laser-lab"]';
 
-test('homepage project cards and Voice Laser Lab', async t => {
+test('homepage project cards and Sound2Image', async t => {
   const browser = await chromium.launch({
     channel: process.env.BROWSER_CHANNEL || undefined, headless: true,
     args: ['--enable-unsafe-swiftshader'],
   });
   try {
-    await t.test('Voice Laser Lab card renders, tilts on focus, and respects reduced motion', async () => {
+    await t.test('Sound2Image card renders, tilts on focus, and respects reduced motion', async () => {
       const page = await browser.newPage();
       await page.addInitScript(() => {
         window.__voiceLogoDraws = 0;
@@ -31,7 +31,8 @@ test('homepage project cards and Voice Laser Lab', async t => {
       const appRequests = [];
       page.on('request', request => { if (request.url().startsWith(app)) appRequests.push(request.url()); });
       await page.goto(base);
-      const logo = page.locator(selector), link = page.locator('.project-link').filter({has: logo});
+      const link = page.getByRole('link', {name: 'Sound2Image', exact: true});
+      const logo = link.locator(selector);
       await logo.scrollIntoViewIfNeeded();
       await page.waitForSelector(`${selector}.is-ready canvas`);
       await page.waitForTimeout(400);
@@ -51,7 +52,7 @@ test('homepage project cards and Voice Laser Lab', async t => {
       assert.deepEqual(appRequests, [], 'The homepage must not preload the simulation or its model.');
       await page.keyboard.press('Enter');
       await page.waitForURL(app);
-      assert.equal(await page.getByRole('heading', {name: 'On listening', level: 1}).count(), 1);
+      await page.getByRole('heading', {name: 'Sound2Image', level: 1, exact: true}).waitFor();
       await page.close();
     });
 
@@ -158,6 +159,11 @@ test('homepage project cards and Voice Laser Lab', async t => {
       page.on('pageerror', error => errors.push(error.message));
       await page.goto(app);
       await page.waitForFunction(() => document.querySelector('[data-testid="play-toggle"]')?.disabled === false);
+      const inverse = page.getByRole('region', {name: 'Image2Sound', exact: true});
+      await inverse.getByRole('heading', {name: 'Image2Sound', level: 2, exact: true}).waitFor();
+      assert.equal(await page.getByRole('banner').count(), 0);
+      assert.equal(await page.getByRole('img', {name: /John Berger.*Yasmine Hamdan/}).isVisible(), true);
+      assert.equal(await page.getByRole('link', {name: 'Some Notes on Song', exact: true}).isVisible(), true);
       await page.getByTestId('play-toggle').click();
       await page.waitForFunction(() => /running/i.test(document.querySelector('[data-testid="app-status"]').textContent));
       await page.waitForFunction(() => document.querySelector('[aria-label*="Orbitable model"]')?.getAttribute('aria-busy') === 'false');
