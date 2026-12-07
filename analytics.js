@@ -52,6 +52,7 @@
     readtheroom: 'Open Read the Room',
     rizome: 'Open Rizome Biotech',
     cliqity: 'Open Finch by Cliqity',
+    'toil-exchange': 'Open Toil Exchange',
   };
 
   function trackLink(event) {

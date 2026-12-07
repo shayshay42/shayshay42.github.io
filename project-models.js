@@ -1,4 +1,5 @@
 import * as THREE from './assets/vendor/three.module.js';
+import { createToilExchange } from './assets/projects/toil-shoe.js';
 import { CHROME_TREX, CHROME_CACTUS } from './assets/projects/chrome-runner-mask.js';
 
 // Project logos built as solid objects. Published brand marks guide the
@@ -10,6 +11,7 @@ export function createProjectLogo(kind) {
   if (kind === 'voice-laser-lab') return createVoiceLaserLab();
   if (kind === 'stereogram-runner') return createStereogramRunner();
   if (kind === 'cliqity') return createFinch();
+  if (kind === 'toil-exchange') return createToilExchange();
   throw new Error(`Unknown project logo: ${kind}`);
 }
 

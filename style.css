@@ -87,6 +87,13 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 .project-copy p { color: var(--muted); margin-top: 5px; }
 .project-story { padding: 0 20px 20px; }
 .project-story a { color: var(--muted); }
+#toil-posts-title { margin-top: 24px; }
+.toil-posts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; list-style: none; padding: 0; margin: 12px 0 0; }
+.toil-posts li { border-inline-start: 1px solid var(--line); padding-inline-start: 12px; }
+.toil-posts span { display: block; margin-top: 4px; color: var(--muted); }
+@media (max-width: 640px) {
+  .toil-posts { grid-template-columns: 1fr; }
+}
 .projects { list-style: none; padding: 0; margin: 18px 0 0; }
 .projects li + li { margin-top: 9px; }
 .site-footer { margin-top: 55px; padding: 24px 0 34px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 16px; color: var(--muted); }

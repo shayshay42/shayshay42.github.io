@@ -17,6 +17,7 @@ const pages = [
   'projects/molecular-game-of-life/index.html',
   'projects/voice-laser-lab/index.html',
   'projects/stereogram-runner/index.html',
+  'projects/toil-exchange/index.html',
 ];
 
 async function makeContext(browser, { blocked = false, privacy } = {}) {
@@ -119,6 +120,7 @@ test('site analytics integration', { timeout: 120_000 }, async t => {
           ['readtheroom', 'Open Read the Room'],
           ['rizome', 'Open Rizome Biotech'],
           ['cliqity', 'Open Finch by Cliqity'],
+          ['toil-exchange', 'Open Toil Exchange'],
         ];
         for (const [kind] of projectNames) {
           await page.locator('.project-link').filter({ has: page.locator(`[data-project="${kind}"]`) }).evaluate(link => link.click());

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const base = (process.env.BASE_URL || 'http://127.0.0.1:4173').replace(/\/$/, '');
@@ -58,7 +59,7 @@ test('homepage project cards and Voice Laser Lab', async t => {
       const page = await browser.newPage();
       await page.goto(base);
       const order = await page.locator('.project-card [data-project]').evaluateAll(logos => logos.map(logo => logo.dataset.project));
-      assert.deepEqual(order, ['voice-laser-lab', 'stereogram-runner', 'mol-cgl', 'readtheroom', 'rizome', 'cliqity']);
+      assert.deepEqual(order, ['voice-laser-lab', 'stereogram-runner', 'mol-cgl', 'readtheroom', 'rizome', 'cliqity', 'toil-exchange']);
       const link = page.getByRole('link', {name: 'Finch by Cliqity', exact: true});
       await link.scrollIntoViewIfNeeded();
       await link.locator('[data-project="cliqity"].is-ready canvas').waitFor();
@@ -71,6 +72,43 @@ test('homepage project cards and Voice Laser Lab', async t => {
         page.keyboard.press('Enter'),
       ]);
       await page.close();
+    });
+
+    await t.test('Toil Exchange opens its project page and downloads the skill with and without JavaScript', async () => {
+      const skill = await readFile(new URL('../skills/toil-exchange/SKILL.md', import.meta.url));
+      async function checkDownload(page, container = page) {
+        const [download] = await Promise.all([
+          page.waitForEvent('download'),
+          container.getByRole('link', {name: 'Download SKILL.md', exact: true}).click(),
+        ]);
+        assert.equal(download.url(), `${base}/skills/toil-exchange/SKILL.md`);
+        assert.equal(download.suggestedFilename(), 'SKILL.md');
+        assert.deepEqual(await readFile(await download.path()), skill);
+      }
+      for (const javaScriptEnabled of [true, false]) {
+        const context = await browser.newContext({javaScriptEnabled, reducedMotion: 'reduce'});
+        try {
+          const page = await context.newPage();
+          await page.goto(`${base}/#toil-exchange`);
+          const card = page.locator('#projects .project-card#toil-exchange');
+          const link = card.getByRole('link', {name: 'Toil Exchange', exact: true});
+          const logo = link.locator('[data-project="toil-exchange"]');
+          await link.scrollIntoViewIfNeeded();
+          if (javaScriptEnabled) {
+            await logo.locator('canvas').waitFor();
+          } else {
+            const poster = logo.locator('img');
+            await poster.evaluate(image => image.decode());
+            assert.equal(await poster.isVisible(), true);
+            assert.deepEqual(await poster.evaluate(image => [image.naturalWidth, image.naturalHeight]), [720, 440]);
+          }
+          await checkDownload(page, card);
+          await link.click();
+          await page.waitForURL(`${base}/projects/toil-exchange/`);
+          assert.equal(await page.getByRole('heading', {name: 'Toil Exchange', level: 1, exact: true}).isVisible(), true);
+          await checkDownload(page);
+        } finally { await context.close(); }
+      }
     });
 
     await t.test('PNG fallback and project link survive disabled WebGL or JavaScript', async () => {
