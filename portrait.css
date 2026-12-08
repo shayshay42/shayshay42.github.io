@@ -101,6 +101,11 @@
   height: 25%;
   transform: translateZ(36px) rotate(7deg);
 }
+@media (max-width: 640px) {
+  .portrait-math--sigma { opacity: .65; }
+  .portrait-math--gradient { bottom: 27%; opacity: .75; }
+  .portrait-math--graph { bottom: 26%; }
+}
 @media (prefers-reduced-motion: reduce) {
   .portrait-scene { transform: none; }
   .portrait-view.is-tilting .portrait-scene { will-change: auto; }

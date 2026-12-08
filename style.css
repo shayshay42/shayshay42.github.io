@@ -36,6 +36,12 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 .notebook-desk { display: grid; grid-template-columns: minmax(0, 1fr) 260px; align-items: center; gap: 30px; }
 .intro-copy { padding-bottom: 6px; }
 .intro-copy p + p { margin-top: 18px; color: var(--muted); }
+.tilt-control { margin-top: 8px; }
+.tilt-control button { min-height: 44px; border: 0; padding: 0; background: transparent; color: var(--accent); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
+.tilt-control button::after { content: ' · off' / ''; }
+.tilt-control button[aria-pressed="true"]::after { content: ' · on' / ''; }
+#device-tilt-status { color: var(--muted); }
+#device-tilt-status:not(:empty) { display: block; }
 .desk-object { min-width: 0; }
 .sharpener-view { position: relative; width: 100%; aspect-ratio: 1; }
 .sharpener { display: block; width: 100%; height: auto; }

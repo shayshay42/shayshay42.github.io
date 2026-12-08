@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const { chromium, webkit } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const base = (process.env.BASE_URL || 'http://127.0.0.1:4173').replace(/\/$/, '');
 const linkedIn = 'https://ca.linkedin.com/in/hshay';
 
@@ -32,12 +32,28 @@ async function expectPortrait(page, color) {
 }
 
 test('portrait browser acceptance', async t => {
-  const browser = await chromium.launch({
-    channel: process.env.BROWSER_CHANNEL || undefined,
-    headless: true,
-    args: ['--enable-unsafe-swiftshader'],
-  });
+  const browser = process.env.BROWSER_ENGINE === 'webkit'
+    ? await webkit.launch()
+    : await chromium.launch({ channel: process.env.BROWSER_CHANNEL || undefined, args: ['--enable-unsafe-swiftshader'] });
   try {
+    await t.test('each chalk mark paints beside the headshot on a phone without JavaScript', async () => {
+      const page = await browser.newPage({
+        viewport: { width: 320, height: 750 }, deviceScaleFactor: 2,
+        isMobile: true, hasTouch: true, javaScriptEnabled: false,
+      });
+      await ready(page);
+      const portrait = page.locator('.portrait-link');
+      const still = await portrait.screenshot({ scale: 'css' });
+      for (const mark of ['derivative', 'sigma', 'pushforward', 'gradient', 'graph']) {
+        // A visible SVG viewport can still paint no strokes in WebKit.
+        const withoutMark = await portrait.screenshot({
+          scale: 'css', style: `.portrait-math--${mark} { visibility: hidden !important; }`,
+        });
+        assert.ok(!still.equals(withoutMark), `${mark} must contribute visible pixels`);
+      }
+      await page.close();
+    });
+
     await t.test('mouse movement tilts the portrait and pointer exit settles without idle animation', async () => {
       const page = await browser.newPage();
       const errors = [];

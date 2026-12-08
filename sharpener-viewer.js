@@ -1,5 +1,6 @@
 import * as THREE from './assets/vendor/three.module.js';
 import { createSharpener } from './sharpener-model.js';
+import { subscribeTilt } from './device-tilt.js';
 
 // A small, on-demand renderer: no idle animation or external asset requests.
 const host = document.querySelector('.sharpener-view');
@@ -74,6 +75,8 @@ function mountSharpener(host) {
   const initial = { yaw: 0.72, pitch: 0.24 };
   let yaw = initial.yaw;
   let pitch = initial.pitch;
+  let phoneX = 0, phoneY = 0;
+  let drawnPhoneX = 0, drawnPhoneY = 0;
   let frame = 0;
   let visible = true;
   let contextLost = false;
@@ -96,7 +99,14 @@ function mountSharpener(host) {
   host.dataset.turning = 'false';
 
   function updateCamera() {
-    camera.position.set(7 * Math.sin(yaw) * Math.cos(pitch), 7 * Math.sin(pitch), 7 * Math.cos(yaw) * Math.cos(pitch));
+    // Keep the last painted phone offset steady while a finger picks or drags.
+    if (!drag) {
+      drawnPhoneX = phoneX;
+      drawnPhoneY = phoneY;
+    }
+    const cameraYaw = yaw - drawnPhoneX * 0.24;
+    const cameraPitch = THREE.MathUtils.clamp(pitch + drawnPhoneY * 0.16, -0.12, 0.75);
+    camera.position.set(7 * Math.sin(cameraYaw) * Math.cos(cameraPitch), 7 * Math.sin(cameraPitch), 7 * Math.cos(cameraYaw) * Math.cos(cameraPitch));
     camera.lookAt(0, 0.02, -0.15);
     camera.updateMatrixWorld();
   }
@@ -107,7 +117,6 @@ function mountSharpener(host) {
     if (contextLost) return null;
     const rect = canvas.getBoundingClientRect();
     pointer.set((event.clientX - rect.left) / rect.width * 2 - 1, -(event.clientY - rect.top) / rect.height * 2 + 1);
-    updateCamera();
     scene.updateMatrixWorld(true);
     raycaster.setFromCamera(pointer, camera);
     const hit = raycaster.intersectObject(model.group, true).find(intersection => {
@@ -260,6 +269,7 @@ function mountSharpener(host) {
     requestRender();
   });
   function releasePointer() {
+    if (drag && (drawnPhoneX !== phoneX || drawnPhoneY !== phoneY)) requestRender();
     drag = null;
     delete canvas.dataset.dragging;
   }
@@ -291,6 +301,12 @@ function mountSharpener(host) {
   });
   controls.querySelectorAll('button[data-action]').forEach(button => {
     button.addEventListener('click', () => activate(button.dataset.action));
+  });
+  subscribeTilt((x, y) => {
+    if (phoneX === x && phoneY === y) return;
+    phoneX = x;
+    phoneY = y;
+    if (!drag) requestRender();
   });
   reducedMotion.addEventListener('change', () => { if (reducedMotion.matches) finishMotions(); });
   document.addEventListener('enamelchange', event => updateEnamel(event.detail.color));

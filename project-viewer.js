@@ -1,5 +1,6 @@
 import * as THREE from './assets/vendor/three.module.js';
 import { createProjectLogo } from './project-models.js';
+import { subscribeTilt } from './device-tilt.js';
 
 // The image is the default; the 3D scene starts only when a card approaches view.
 const observer = new IntersectionObserver(entries => {
@@ -67,6 +68,7 @@ function mountLogo(host) {
   const rest = { x: -0.10, y: -0.24 };
   model.rotation.set(rest.x, rest.y, -0.03);
   let target = { ...rest };
+  let phoneX = 0, phoneY = 0;
   let frame = 0;
   let visible = true;
   let lost = false;
@@ -81,10 +83,12 @@ function mountLogo(host) {
     frame = 0;
     if (lost || !visible || document.hidden) return;
     const easing = reducedMotion.matches ? 1 : 0.22;
-    model.rotation.x += (target.x - model.rotation.x) * easing;
-    model.rotation.y += (target.y - model.rotation.y) * easing;
-    const moving = Math.abs(target.x - model.rotation.x) + Math.abs(target.y - model.rotation.y) > 0.0005;
-    if (!moving) { model.rotation.x = target.x; model.rotation.y = target.y; }
+    const pitch = target.x + phoneY * 0.16;
+    const yaw = target.y + phoneX * 0.24;
+    model.rotation.x += (pitch - model.rotation.x) * easing;
+    model.rotation.y += (yaw - model.rotation.y) * easing;
+    const moving = Math.abs(pitch - model.rotation.x) + Math.abs(yaw - model.rotation.y) > 0.0005;
+    if (!moving) { model.rotation.x = pitch; model.rotation.y = yaw; }
     renderer.render(scene, camera);
     if (moving) requestRender();
   }
@@ -113,6 +117,12 @@ function mountLogo(host) {
     requestRender();
   });
   link.addEventListener('blur', reset);
+  subscribeTilt((x, y) => {
+    if (phoneX === x && phoneY === y) return;
+    phoneX = x;
+    phoneY = y;
+    requestRender();
+  });
   reducedMotion.addEventListener('change', reset);
   document.addEventListener('visibilitychange', requestRender);
   canvas.addEventListener('webglcontextlost', event => {

@@ -44,6 +44,7 @@ Visit http://localhost:4173. No build or npm install is required. Typography use
 - `index.html`: the canonical scrolling homepage: biography, notes, project cards, publications, talks, patents, selected code, and auxiliary publications.
 - `style.css`: layout, typography, responsive rules, enamel palette.
 - `portrait-viewer.js`, `portrait.css`: subtle CSS depth and pointer/focus tilt for the homepage portrait, with reduced-motion support.
+- `device-tilt.js`: the **Phone tilt** control below the bio enables one orientation stream for the portrait, sharpener, and project cards over HTTPS. The first reading sets the neutral pose. Turning the screen or returning to the tab sets it again. The control respects reduced motion.
 - `assets/portrait/`: original photo, transparent silhouette cutout, decorative chalk vectors, and masking instructions. The portrait links to LinkedIn and works without JavaScript or WebGL.
 - `publications.html`: compatibility redirect to the homepage record; old paper, talk, and patent fragments are retained. Edit record content in `index.html`.
 - `assets/publications.bib`: full-author BibTeX citations for eleven papers/manuscripts and three presentations.

@@ -17,7 +17,7 @@ swiftc -O tools/cutout-portrait.swift -o /tmp/cutout-portrait
 
 The tool reports its mask method, crop coordinates, and source checksum. Vision mask output can vary across macOS releases. The committed PNG works on all site visitors’ devices without Apple Vision or any runtime background removal.
 
-`portrait-viewer.js` adds a small pointer/focus tilt to CSS depth layers holding the photo and the vector chalk symbols in `chalk-math.svg`. The portrait links to LinkedIn. It stays static for reduced motion and touch input, and remains visible without JavaScript or WebGL.
+`portrait-viewer.js` tilts the photo and chalk layers on hover or keyboard focus. On supported phones, the **Phone tilt** button below the bio enables movement relative to the phone’s starting position. The portrait links to LinkedIn, respects reduced motion, and remains visible without JavaScript or WebGL.
 
 An enamel line shares the photo’s bottom edge and depth so the torso stays attached during tilt. The chalk pushforward notation `G_#p` sits below the sigma.
 

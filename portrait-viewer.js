@@ -1,3 +1,5 @@
+import { subscribeTilt } from './device-tilt.js';
+
 // The portrait is the original photo cutout on a CSS plane. Hand-drawn math
 // sits on separate depth planes; no WebGL or continuous animation is needed.
 document.querySelectorAll('.portrait-view').forEach(mountPortrait);
@@ -9,6 +11,7 @@ function mountPortrait(host) {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const current = { x: 0, y: 0 };
   let target = { x: 0, y: 0 };
+  let sensorX = 0, sensorY = 0;
   let frame = 0;
   let visible = true;
 
@@ -35,10 +38,12 @@ function mountPortrait(host) {
   function render() {
     frame = 0;
     if (!visible || document.hidden || reducedMotion.matches) { settle(); return; }
-    current.x += (target.x - current.x) * .22;
-    current.y += (target.y - current.y) * .22;
-    const moving = Math.abs(target.x - current.x) + Math.abs(target.y - current.y) > .008;
-    if (!moving) { current.x = target.x; current.y = target.y; }
+    const x = target.x - sensorY * 4;
+    const y = target.y + sensorX * 6;
+    current.x += (x - current.x) * .22;
+    current.y += (y - current.y) * .22;
+    const moving = Math.abs(x - current.x) + Math.abs(y - current.y) > .008;
+    if (!moving) { current.x = x; current.y = y; }
     apply();
     if (moving) requestRender();
     else host.classList.remove('is-tilting');
@@ -66,6 +71,10 @@ function mountPortrait(host) {
   link?.addEventListener('focus', reset);
   link?.addEventListener('blur', () => { target = { x: 0, y: 0 }; requestRender(); });
   reducedMotion.addEventListener('change', settle);
+  subscribeTilt((x, y) => {
+    sensorX = x; sensorY = y;
+    requestRender();
+  });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) settle();
     else reset();
