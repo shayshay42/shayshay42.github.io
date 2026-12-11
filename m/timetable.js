@@ -1,4 +1,4 @@
-import { categoryLabel, categoryOf, colorTimeBlock } from './categories.js';
+import { categoryLabel, categoryOf, colorTimeBlock } from './categories.js?v=2';
 
 const weekday = new Intl.DateTimeFormat('en-CA', { weekday: 'short', timeZone: 'UTC' });
 

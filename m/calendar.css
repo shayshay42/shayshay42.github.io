@@ -14,11 +14,10 @@
 .action { padding: 7px 16px; min-height: 40px; border: 1px solid var(--line); border-radius: 24px; background: white; color: var(--ink); font-size: 14px; }
 .action:hover { border-color: var(--ink); }
 .action span { margin-left: 5px; }
-.month-heading { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin: 24px 0; }
-.month-heading h1 { margin: 3px 0 8px; font-size: clamp(30px, 5vw, 44px); font-weight: 500; line-height: 1.1; letter-spacing: -.055em; }
-.month-heading img { width: clamp(108px, 23vw, 154px); height: auto; flex: none; transform: rotate(-3deg); }
-.place, #hint { font-size: 14px; color: var(--muted); }
-.place { color: var(--ink); }
+.toolbar { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; margin-bottom: 12px; }
+.toolbar .back { justify-self: start; white-space: nowrap; }
+.toolbar .action { justify-self: end; white-space: nowrap; }
+.calendar-drawing { display: block; width: clamp(72px, 15vw, 128px); height: auto; transform: rotate(-3deg); }
 .section-bar { min-height: 48px; margin-top: 18px; }
 .section-bar h2 { font-size: 20px; font-weight: 500; letter-spacing: -.035em; }
 .planner-tools { margin: 0 0 8px; flex-wrap: wrap; gap: 0 16px; }
@@ -106,9 +105,8 @@ dialog .section-bar { margin: 0; }
 #copy-list:disabled { color: #777; cursor: default; text-decoration: none; }
 #copy-status:not(:empty) { margin-top: 8px; }
 @media (max-width: 520px) {
+  .toolbar { gap: 4px; }
   .planner { width: calc(100% - 24px); margin-top: 14px; }
-  .month-heading { margin: 20px 0 12px; gap: 8px; }
-  .month-heading img { width: clamp(82px, 23vw, 110px); }
   #timetable { --axis-width: 48px; --day-width: 128px; }
   .range-tools, .toolbar-actions { gap: 5px; }
   .planner-tools { gap: 0 6px; }

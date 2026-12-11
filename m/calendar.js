@@ -1,16 +1,17 @@
-import { events } from './events.js';
-import { createPlan } from './plan.js';
-import { renderTimetable } from './timetable.js';
-import { categoryOf, categoryBadge, renderCategoryLegend } from './categories.js';
+import { loadEvents } from './catalog.js';
+import { createPlan } from './plan.js?v=2';
+import { renderTimetable } from './timetable.js?v=2';
+import { categoryOf, categoryBadge, renderCategoryLegend } from './categories.js?v=2';
 
 const byId = id => document.getElementById(id);
 const firstDay = 11;
 const lastDay = 22;
-const listedSlots = events.flatMap(event => event.days.map(day => ({
-  ...event, day, id: day + '-' + event.id
-})));
-const slotIds = listedSlots.map(slot => slot.id);
-let plan = createPlan(slotIds);
+let listedSlots = [];
+let slotIds = [];
+let plan;
+let catalogSnapshot;
+let planHash;
+let loading = false;
 const dateFormat = new Intl.DateTimeFormat('en-CA', {
   weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC'
 });
@@ -134,7 +135,8 @@ function render() {
   const picked = slots.filter(slot => plan.mine.has(slot.id) || plan.theirs.has(slot.id));
   byId('switch-view').textContent = comparing ? 'Back to timetable' : 'View picks (' + picked.length + ')';
   byId('switch-view').setAttribute('aria-pressed', comparing);
-  byId('agenda-title').textContent = comparing ? (plan.shared ? 'Our picks' : 'Your picks') : 'Dec 11–22';
+  byId('agenda-title').hidden = !comparing;
+  byId('agenda-title').textContent = comparing ? (plan.shared ? 'Our picks' : 'Your picks') : '';
 
   const agenda = byId('agenda');
   agenda.hidden = !comparing;
@@ -195,7 +197,7 @@ byId('suggest-form').addEventListener('submit', event => {
   byId('status').textContent = 'Added ' + title + ' to your picks.';
 });
 
-byId('share').addEventListener('click', () => {
+function fillShareDialog() {
   byId('share-url').value = plan.shareUrl();
   const picked = daySlots().filter(slot => plan.mine.has(slot.id));
   byId('copy-list').disabled = !picked.length;
@@ -205,6 +207,9 @@ byId('share').addEventListener('click', () => {
       (slot.venue ? ' (' + slot.venue + ')' : '')
   )].join('\n');
   byId('copy-status').textContent = '';
+}
+byId('share').addEventListener('click', () => {
+  fillShareDialog();
   byId('share-dialog').showModal();
   byId('copy').focus();
 });
@@ -229,16 +234,67 @@ if (['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)) {
 
 function openPlan() {
   comparing = plan.shared && (plan.mine.size > 0 || plan.theirs.size > 0);
-  byId('hint').textContent = plan.shared ? 'Mark the times you like and send your picks back.'
-    : 'Select an activity to see the details and mark your picks.';
   byId('share-dialog').close();
   byId('activity-dialog').close();
   byId('suggest-dialog').close();
   render();
 }
 
-window.addEventListener('hashchange', () => {
-  plan = createPlan(slotIds);
-  openPlan();
-});
-openPlan();
+async function refreshCatalog() {
+  if (loading) return;
+  loading = true;
+  try {
+    const events = await loadEvents();
+    const snapshot = JSON.stringify(events);
+    const changed = catalogSnapshot !== snapshot;
+    if (changed) {
+      listedSlots = events.flatMap(event => event.days.map(day => ({
+        ...event, day, id: day + '-' + event.id
+      })));
+      slotIds = listedSlots.map(slot => slot.id);
+      catalogSnapshot = snapshot;
+    }
+    byId('catalog-error').hidden = true;
+    if (!plan || planHash !== location.hash) {
+      plan = createPlan(slotIds);
+      planHash = location.hash;
+      for (const id of ['share', 'suggest', 'switch-view']) byId(id).disabled = false;
+      openPlan();
+      return;
+    }
+    if (!changed) return;
+
+    plan.updateListedSlots(slotIds);
+    const focused = document.activeElement;
+    if (openGroup && byId('activity-dialog').open) {
+      const current = openGroup[0];
+      const group = daySlots().filter(slot => slot.day === current.day && slot.time === current.time);
+      openGroup = group.length ? group : undefined;
+      if (!openGroup) byId('activity-dialog').close();
+    }
+    render();
+    if (byId('share-dialog').open) fillShareDialog();
+    if (!focused.isConnected) {
+      const replacement = focused.id ? byId(focused.id) : focused.matches('.time-block')
+        ? timeBlock({ day: focused.dataset.day, time: focused.dataset.time }) : null;
+      replacement?.focus({ preventScroll: true });
+    }
+  } catch (error) {
+    if (!plan || planHash !== location.hash) byId('catalog-error').hidden = false;
+    console.warn('Calendar update failed.', error);
+  } finally {
+    loading = false;
+  }
+}
+
+function refreshWhenVisible() {
+  if (!document.hidden) refreshCatalog();
+}
+byId('retry').addEventListener('click', refreshCatalog);
+window.addEventListener('hashchange', refreshCatalog);
+window.addEventListener('pageshow', event => { if (event.persisted) refreshCatalog(); });
+window.addEventListener('online', refreshWhenVisible);
+window.addEventListener('focus', refreshWhenVisible);
+document.addEventListener('visibilitychange', refreshWhenVisible);
+window.setInterval(refreshWhenVisible, 5 * 60 * 1000);
+refreshCatalog();

@@ -16,6 +16,62 @@ function block(page, day, time) {
   return page.locator(`#timetable .time-block[data-day="${day}"][data-time="${time}"]`);
 }
 
+test('an open calendar replaces outdated listings and keeps both people’s remaining picks', async () => {
+  const browser = await chromium.launch({channel: process.env.BROWSER_CHANNEL || undefined});
+  try {
+    const page = await browser.newPage();
+    const current = await (await page.request.get(base + '/m/events.json')).json();
+    const retired = [
+      {id: 'fofa', title: 'FOFA Gallery', category: 'art', day: 11, time: null},
+      {id: 'vav', title: 'VAV Gallery', category: 'art', day: 11, time: null},
+      {id: 'puces-pop', title: 'Puces POP', category: 'market', day: 11, time: '15:00'},
+      {id: 'disco-patin', title: 'Disco skating', category: 'active', day: 19, time: '20:00'}
+    ];
+    let catalog = [...current, ...retired.map(({day, time, ...event}) => ({
+      ...event, venue: 'Former venue', detail: 'Former listing', url: 'https://example.org', slots: [{time, days: [day]}]
+    }))];
+    const requests = [];
+    await page.route(/\/m\/events\.json(?:\?|$)/, route => {
+      requests.push(route.request().url());
+      return route.fulfill({json: catalog});
+    });
+
+    const coffee = {id: 'c-1234567890abcdef', day: 22, time: '10:15', title: 'Coffee together'};
+    const oldPicks = [...retired.map(e => e.day + '-' + e.id), '12-dogma', coffee.id];
+    const invitation = {version: 1, id: 'fee1cafe11223344', side: 0, custom: [coffee],
+      votes: [{rev: 1, picks: oldPicks}, {rev: -1, picks: []}]};
+    const url = base + '/m/#m=' + Buffer.from(JSON.stringify(invitation)).toString('base64url');
+    await page.goto(url);
+    const agenda = page.locator('#agenda');
+    for (const event of retired) await agenda.getByText(event.title, {exact: true}).waitFor();
+    await agenda.getByRole('checkbox', {name: /DOGMA/}).check();
+    await agenda.getByRole('checkbox', {name: /Coffee together/}).check();
+    await page.getByRole('button', {name: 'Back to timetable'}).click();
+    await block(page, 11, 'flex').click();
+    const dialog = page.locator('#activity-dialog');
+    await dialog.getByText('FOFA Gallery', {exact: true}).waitFor();
+
+    catalog = current;
+    const lastUrl = requests.at(-1);
+    const timeOrigin = await page.evaluate(() => performance.timeOrigin);
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true})));
+    await block(page, 11, 'flex').waitFor({state: 'detached'});
+    assert.notEqual(requests.at(-1), lastUrl, 'Refreshing bypasses the older CDN cache entry');
+    assert.equal(await page.evaluate(() => performance.timeOrigin), timeOrigin, 'The current tab updates in place');
+    assert.equal(page.url(), url);
+    const labels = await page.locator('.time-block').evaluateAll(nodes => nodes.map(n => n.ariaLabel).join('\n'));
+    for (const event of retired) assert.ok(!labels.includes(event.title), event.title);
+    await dialog.getByRole('checkbox', {name: /FOFA|VAV/}).waitFor({state: 'hidden'});
+    await page.getByRole('button', {name: /^View picks/}).click();
+    assert.equal(await agenda.getByRole('checkbox').count(), 2);
+    assert.equal(await agenda.getByText('Both picked', {exact: true}).count(), 2);
+    assert.ok(await agenda.getByRole('checkbox', {name: /DOGMA/}).isChecked());
+    assert.ok(await agenda.getByRole('checkbox', {name: /Coffee together/}).isChecked());
+  } finally {
+    await browser.close();
+  }
+});
+
 test('the four ticketed outings are selectable at their advertised meetup times', async () => {
   const browser = await chromium.launch({channel: process.env.BROWSER_CHANNEL || undefined});
   try {
@@ -63,7 +119,7 @@ test('the timetable aligns starts across December dates and two people can excha
     const entry = host.getByRole('link', {name: /^M .*meetup calendar/i});
     assert.equal(await entry.innerText(), 'M');
     await entry.click();
-    await host.getByRole('heading', {name: 'December 2026'}).waitFor();
+    await host.getByRole('heading', {name: 'Meetup calendar'}).waitFor();
     const headers = host.locator('#timetable .day-heading');
     await headers.first().waitFor();
     const columns = await headers.evaluateAll(nodes => nodes.map(node => ({
@@ -178,10 +234,8 @@ test('removed listings drop out of shared plans while the viewing and category c
     assert.equal(await picks.getByRole('checkbox').count(), 2, 'Removed activities are dropped from old picks');
     await page.getByRole('button', {name: 'Back to timetable'}).click();
 
-    const listedIds = await page.evaluate(async () => {
-      const {events} = await import('./events.js');
-      return events.map(event => event.id);
-    });
+    const catalog = await (await page.request.get(base + '/m/events.json')).json();
+    const listedIds = catalog.map(event => event.id);
     for (const slot of removedSlots) assert.ok(!listedIds.includes(slot.slice(3)), slot);
 
     const legend = page.locator('#category-legend');

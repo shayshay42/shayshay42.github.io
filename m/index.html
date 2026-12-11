@@ -7,40 +7,34 @@
   <title>M · December in Montréal</title>
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../style.css">
-  <link rel="stylesheet" href="calendar.css">
-  <script src="calendar.js" type="module"></script>
+  <link rel="stylesheet" href="calendar.css?v=2">
+  <script src="calendar.js?v=2" type="module"></script>
 </head>
 <body>
   <main class="planner">
+    <h1 class="visually-hidden">Meetup calendar</h1>
     <nav class="toolbar" aria-label="Calendar navigation">
       <a class="back" href="../"><span aria-hidden="true">←</span> Notebook</a>
-      <button class="action" id="share" type="button">Share picks <span aria-hidden="true">↗</span></button>
+      <img class="calendar-drawing" src="unicorn.webp" width="720" height="472" alt="A hand-drawn unicorn with a little smile.">
+      <button class="action" id="share" type="button" disabled>Share picks <span aria-hidden="true">↗</span></button>
     </nav>
-
-    <header class="month-heading">
-      <div>
-        <p class="place">Montréal</p>
-        <h1>December 2026</h1>
-        <p id="hint">Select an activity to see the details and mark your picks.</p>
-      </div>
-      <img src="unicorn.webp" width="720" height="472" alt="A hand-drawn unicorn with a little smile.">
-    </header>
 
     <noscript>Enable JavaScript to choose dates and share your picks.</noscript>
     <div class="section-bar planner-tools">
       <div class="range-tools">
-        <h2 id="agenda-title">Dec 11–22</h2>
-        <div id="scroll-days">
+        <h2 id="agenda-title" hidden></h2>
+        <div id="scroll-days" hidden>
           <button id="earlier" type="button" aria-label="Show earlier days" aria-controls="timetable">←</button>
           <button id="later" type="button" aria-label="Show later days" aria-controls="timetable">→</button>
         </div>
       </div>
       <div class="toolbar-actions">
-        <button class="text-action" type="button" id="suggest">Suggest another time</button>
-        <button class="text-action" type="button" id="switch-view" aria-pressed="false">View picks</button>
+        <button class="text-action" type="button" id="suggest" disabled>Suggest another time</button>
+        <button class="text-action" type="button" id="switch-view" aria-pressed="false" disabled>View picks</button>
       </div>
     </div>
     <div id="category-legend" role="group" aria-label="Event types"></div>
+    <p id="catalog-error" hidden role="status">Couldn't load the calendar. <button id="retry" class="text-action" type="button">Try again</button></p>
     <section id="timetable" aria-label="December 11 to 22 timetable, Montréal time" tabindex="0"></section>
     <div id="agenda" role="region" aria-labelledby="agenda-title" hidden></div>
     <p class="visually-hidden" id="status" role="status"></p>

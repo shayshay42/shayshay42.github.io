@@ -72,7 +72,7 @@ export function createPlan(validSlotIds) {
   const id = saved?.id ?? incoming?.id ?? randomId();
   // This browser keeps its side on every subsequent visit to the same plan.
   const side = saved?.side ?? (incoming ? 1 - incoming.side : 0);
-  const known = new Set(validSlotIds);
+  let known = new Set(validSlotIds);
   const custom = [];
   const votes = Array.from({length: 2}, () => ({rev: -1, picks: new Set()}));
   const mine = votes[side];
@@ -121,6 +121,18 @@ export function createPlan(validSlotIds) {
     custom,
     get shared() {
       return theirs.rev >= 0;
+    },
+    updateListedSlots(validSlotIds) {
+      known = new Set(validSlotIds);
+      for (const slot of custom) known.add(slot.id);
+      merge(readPlan(id));
+      for (const { picks } of votes) {
+        for (const pick of picks) {
+          if (!known.has(pick)) picks.delete(pick);
+        }
+      }
+      // A background refresh must not activate this plan over another tab's plan.
+      storageWrite(storagePrefix + id, serialize());
     },
     toggle(slotId, checked) {
       merge(readPlan(id));
