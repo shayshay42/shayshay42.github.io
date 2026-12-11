@@ -104,6 +104,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 .projects li + li { margin-top: 9px; }
 .site-footer { margin-top: 55px; padding: 24px 0 34px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 16px; color: var(--muted); }
 .site-footer a { color: inherit; }
+.meetup-entry { text-align: center; padding-bottom: 32px; }
+.meetup-entry a { display: inline-grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 50%; text-decoration: none; color: var(--ink); }
+.meetup-entry a:hover { border-color: var(--ink); }
 .skip-link { position: fixed; top: 12px; left: 15px; z-index: 20; transform: translateY(-200%); background: var(--paper); padding: 8px 15px; border: 1px solid var(--ink); }
 .skip-link:focus { transform: translateY(0); }
 .noscript-note { max-width: 760px; margin: 20px auto; padding: 0 24px; color: var(--muted); }
