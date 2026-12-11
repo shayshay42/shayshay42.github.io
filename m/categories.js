@@ -1,6 +1,7 @@
 const categories = {
   theatre: { label: 'Theatre', color: '#e1dbf3' },
   dance:   { label: 'Dance', color: '#f7d8d5' },
+  circus:  { label: 'Circus', color: '#d3eddf' },
   comedy:  { label: 'Comedy', color: '#f7edbe' },
   art:     { label: 'Art & craft', color: '#f7dfc8' },
   music:   { label: 'Music', color: '#d2e5f8' },

@@ -16,6 +16,40 @@ function block(page, day, time) {
   return page.locator(`#timetable .time-block[data-day="${day}"][data-time="${time}"]`);
 }
 
+test('the four ticketed outings are selectable at their advertised meetup times', async () => {
+  const browser = await chromium.launch({channel: process.env.BROWSER_CHANNEL || undefined});
+  try {
+    const page = await browser.newPage();
+    await page.goto(base + '/m/');
+    const outings = [
+      {title: /DOGMA/i, day: 12, time: '15:00', category: 'circus', source: /(^|\.)usine-c\.(com|tuxedobillet\.com)$/},
+      {title: /Sovereign Stitches/i, day: 16, time: '18:00', category: 'fashion', source: /(^|\.)musee-mccord-stewart\.ca$/},
+      {title: /Le Vent du Nord/i, day: 17, time: '20:00', category: 'music', source: /(^|\.)(osm\.ca|placedesarts\.com)$/},
+      {title: /Nutcracker|Casse-Noisette/i, day: 22, time: '19:30', category: 'dance', source: /(^|\.)(placedesarts|grandsballets)\.com$/}
+    ];
+    const timetable = page.locator('#timetable');
+    const dialog = page.locator('#activity-dialog');
+    for (const outing of outings) {
+      const matching = timetable.getByRole('button', {name: outing.title});
+      await matching.first().waitFor();
+      assert.equal(await matching.count(), 1, 'Only the selected occurrence is listed for ' + outing.title);
+      await block(page, outing.day, outing.time).click();
+      const row = dialog.getByRole('listitem').filter({hasText: outing.title});
+      assert.equal(await row.locator('.category-badge').getAttribute('data-category'), outing.category);
+      const url = new URL(await row.getByRole('link').getAttribute('href'));
+      assert.equal(url.protocol, 'https:');
+      assert.match(url.hostname, outing.source);
+      if (outing.category === 'fashion') assert.match(await row.innerText(), /suggested/i);
+      await row.getByRole('checkbox').check();
+      await page.keyboard.press('Escape');
+    }
+    await page.getByRole('button', {name: /^View picks/}).click();
+    assert.equal(await page.locator('#agenda :checked').count(), outings.length);
+  } finally {
+    await browser.close();
+  }
+});
+
 async function startY(page, day, time) {
   return block(page, day, time).evaluate(node => node.getBoundingClientRect().top);
 }

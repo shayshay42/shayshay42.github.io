@@ -89,6 +89,42 @@ const listings = [
     url: 'https://lignesdefuite.studio/happenings/events/viewing',
     detail: '6–8 PM · Seven emerging designers · 4710 rue Saint-Ambroise · RSVP',
     slots: [{ time: '18:00', days: [13] }]
+  },
+  {
+    id: 'dogma',
+    category: 'circus',
+    title: 'DOGMA',
+    venue: 'USINE C · Salle 1',
+    url: 'https://usine-c.com/spectacle/dogma',
+    detail: 'Wordless circus by People Watching · 80 min · $65 regular',
+    slots: [{ time: '15:00', days: [12] }]
+  },
+  {
+    id: 'sovereign-stitches',
+    category: 'fashion',
+    title: 'Sovereign Stitches + Wild Weaves',
+    venue: 'McCord Stewart Museum',
+    url: 'https://www.musee-mccord-stewart.ca/en/exhibitions/sovereign-stitches/',
+    detail: 'Suggested meetup at 6 PM · Indigenous fashion and textiles · Open until 9 PM · $10 online or $12 at the door',
+    slots: [{ time: '18:00', days: [16] }]
+  },
+  {
+    id: 'vent-du-nord',
+    category: 'music',
+    title: 'Le Vent du Nord with the OSM',
+    venue: 'Maison symphonique de Montréal',
+    url: 'https://www.placedesarts.com/evenement/le-vent-du-nord-osm',
+    detail: 'Québec folk with the Montréal Symphony Orchestra · 8–9:15 PM · Dancing in the foyer afterward · $91.98–177.06',
+    slots: [{ time: '20:00', days: [17] }]
+  },
+  {
+    id: 'nutcracker',
+    category: 'dance',
+    title: 'The Nutcracker (Casse-Noisette)',
+    venue: 'Place des Arts · Salle Wilfrid-Pelletier',
+    url: 'https://www.placedesarts.com/evenement/casse-noisette-grands-ballets',
+    detail: 'Les Grands Ballets with live orchestra · 2 h 10 including intermission · $79–194',
+    slots: [{ time: '19:30', days: [22] }]
   }
 ];
 
