@@ -127,13 +127,17 @@ test('the timetable aligns starts across December dates and two people can excha
   }
 });
 
-test('December additions, category colors and picks survive the calendar update', async () => {
+test('removed listings drop out of shared plans while the viewing and category colors persist', async () => {
   const browser = await chromium.launch({channel: process.env.BROWSER_CHANNEL || undefined});
   try {
     const page = await browser.newPage();
-    // A pre-update share link includes both the live and streaming Danses d’hiver.
+    const removedSlots = [
+      '11-danses', '13-danses-stream', '12-drypoint', '16-crafterhours', '18-puces-pop',
+      '19-infinite-zine', '19-giri-kedaton', '19-disco-patin', '21-mitaine-perdue',
+      '22-drink-and-draw', '22-paruline'
+    ];
     const oldPlan = {version: 1, id: '0ddca11e11223344', side: 0, custom: [], votes: [
-      {rev: 1, picks: ['11-danses', '13-danses-stream', '11-zagazow']}, {rev: -1, picks: []}
+      {rev: 1, picks: [...removedSlots, '11-zagazow']}, {rev: -1, picks: []}
     ]};
     const hash = Buffer.from(JSON.stringify(oldPlan)).toString('base64url');
     await page.goto(base + '/m/#m=' + hash);
@@ -142,14 +146,11 @@ test('December additions, category colors and picks survive the calendar update'
     assert.equal(await picks.getByRole('checkbox').count(), 1, 'Removed activities are dropped from old picks');
     await page.getByRole('button', {name: 'Back to timetable'}).click();
 
-    const labels = await page.locator('.time-block').evaluateAll(nodes =>
-      nodes.map(node => node.getAttribute('aria-label')).join('\n'));
-    assert.doesNotMatch(labels, /Danses d[’']hiver/i);
-    for (const activity of [/Palombi|drypoint|gravure|printmaking/i, /Crafterhours|bookbinding|scrap.binding/i,
-      /Puces POP/i, /zine/i, /gamelan|Giri Kedaton/i, /disco/i, /mitaine perdue|lost mitten/i,
-      /drink (?:and|&) draw/i, /Paruline/i]) {
-      assert.match(labels, activity, 'The new activities are discoverable on the timetable');
-    }
+    const listedIds = await page.evaluate(async () => {
+      const {events} = await import('./events.js');
+      return events.map(event => event.id);
+    });
+    for (const slot of removedSlots) assert.ok(!listedIds.includes(slot.slice(3)), slot);
 
     const legend = page.locator('#category-legend');
     const viewing = block(page, 13, '18:00');
