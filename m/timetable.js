@@ -106,11 +106,13 @@ export function renderTimetable({ container, slots, firstDay, lastDay, plan, dat
       node('span', 'day-number', day));
     grid.append(heading);
   }
-  grid.append(node('div', 'flex-heading', 'Flexible'));
-  for (const { flexible } of days) {
-    const cell = node('div', 'flex-cell');
-    if (flexible.length) cell.append(activityButton(flexible));
-    grid.append(cell);
+  if (days.some(({ flexible }) => flexible.length > 0)) {
+    grid.append(node('div', 'flex-heading', 'Flexible'));
+    for (const { flexible } of days) {
+      const cell = node('div', 'flex-cell');
+      if (flexible.length) cell.append(activityButton(flexible));
+      grid.append(cell);
+    }
   }
 
   const axis = node('div', 'time-axis');

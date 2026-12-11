@@ -1,6 +1,4 @@
 // All dates are in December 2026. Times are local to Montréal.
-const weekdays = [11, 14, 15, 16, 17, 18, 21, 22];
-
 const listings = [
   {
     id: 'tout-ca',
@@ -84,42 +82,6 @@ const listings = [
     slots: [{ time: '20:30', days: [11] }]
   },
   {
-    id: 'paradise-lost',
-    category: 'theatre',
-    title: 'Paradise Lost',
-    venue: 'Monument-National',
-    url: 'https://ent-nts.ca/en/spectacle/paradise-lost/',
-    detail: 'English theatre · National Theatre School',
-    slots: [
-      { time: '19:30', days: [11] },
-      { time: '13:00', days: [12] }
-    ]
-  },
-  {
-    id: 'le-cid',
-    category: 'theatre',
-    title: 'Le Cid',
-    venue: 'Lab2M · Théâtre Les 2 Mondes',
-    url: 'https://theatre.uqam.ca/non-classe/le-cid-de-corneille-aut26/',
-    detail: 'French theatre · UQAM · Check returns',
-    slots: [
-      { time: '19:00', days: [15, 16, 17, 18] },
-      { time: '14:00', days: [19] }
-    ]
-  },
-  {
-    id: 'printemps',
-    category: 'theatre',
-    title: 'L’éveil du printemps',
-    venue: 'Studio-d’essai Claude-Gauvreau',
-    url: 'https://evenements.uqam.ca/evenements/l-eveil-du-printemps-de-david-paquet/34878',
-    detail: 'French theatre · UQAM · Check returns',
-    slots: [
-      { time: '19:00', days: [11] },
-      { time: '14:00', days: [12] }
-    ]
-  },
-  {
     id: 'lignes-de-fuite',
     category: 'fashion',
     title: 'Lignes de fuite — VIEWING',
@@ -127,33 +89,6 @@ const listings = [
     url: 'https://lignesdefuite.studio/happenings/events/viewing',
     detail: '6–8 PM · Seven emerging designers · 4710 rue Saint-Ambroise · RSVP',
     slots: [{ time: '18:00', days: [13] }]
-  },
-  {
-    id: 'noel',
-    category: 'dance',
-    title: 'Un Noël Rated G',
-    venue: 'Le Gesù',
-    url: 'https://legesu.com/evenement/un-noel-rated-g/',
-    detail: 'Student dance showcase · Arrive before curtain',
-    slots: [{ time: '13:00', days: [13] }]
-  },
-  {
-    id: 'vav',
-    category: 'art',
-    title: 'VAV Gallery',
-    venue: 'Concordia · Visual Arts Building',
-    url: 'https://www.concordia.ca/maps/buildings/va.html',
-    detail: 'Free · Public access 9 AM–5 PM · Check the exhibition',
-    slots: [{ time: null, days: weekdays }]
-  },
-  {
-    id: 'fofa',
-    category: 'art',
-    title: 'FOFA Gallery',
-    venue: 'Concordia · EV Building',
-    url: 'https://www.concordia.ca/finearts/about/galleries-venues/fofa-gallery/visit.html',
-    detail: 'Free · 11 AM–6 PM · Check the exhibition',
-    slots: [{ time: null, days: weekdays }]
   }
 ];
 

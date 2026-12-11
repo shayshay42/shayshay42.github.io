@@ -39,24 +39,20 @@ test('the timetable aligns starts across December dates and two people can excha
     assert.ok(columns.every((column, i) => i === 0 || column.x > columns[i - 1].x),
       'All twelve day columns follow one another horizontally');
 
-    const seven = await startY(host, 11, '19:00');
-    assert.ok(Math.abs(seven - await startY(host, 15, '19:00')) < 1,
-      '7 PM on Friday and Tuesday use the same height');
-    const halfHour = await startY(host, 11, '19:30') - seven;
+    const sevenThirty = await startY(host, 11, '19:30');
+    assert.ok(Math.abs(sevenThirty - await startY(host, 15, '19:30')) < 1,
+      '7:30 PM on Friday and Tuesday use the same height');
+    const halfHour = await startY(host, 11, '20:00') - sevenThirty;
     assert.ok(halfHour > 0);
-    assert.ok(Math.abs((await startY(host, 11, '20:00') - seven) - 2 * halfHour) < 1,
+    assert.ok(Math.abs((await startY(host, 11, '20:30') - sevenThirty) - 2 * halfHour) < 1,
       'The vertical scale is proportional to elapsed time');
-    const flexible = block(host, 11, 'flex');
-    assert.equal(await flexible.count(), 1);
-    await flexible.click();
-    const details = host.locator('#activity-dialog');
-    assert.ok(await details.getByRole('checkbox', {name: /VAV Gallery/}).isVisible());
-    assert.ok(await details.getByRole('checkbox', {name: /FOFA Gallery/}).isVisible());
-    await host.keyboard.press('Escape');
+    assert.equal(await host.locator('.flex-heading:visible, .flex-cell:visible').count(), 0,
+      'The timetable omits the flexible row when all remaining activities have start times');
 
-    await block(host, 11, '19:30').click();
+    await block(host, 15, '19:30').click();
+    const details = host.locator('#activity-dialog');
     await details.getByRole('checkbox', {name: /Tout ça/}).check();
-    assert.ok(await details.getByRole('checkbox', {name: /Paradise Lost/}).isVisible(),
+    assert.ok(await details.getByRole('checkbox', {name: /KiT!/}).isVisible(),
       'Simultaneous shows are available independently');
     await details.getByRole('button', {name: 'Close activities'}).click();
     await host.getByRole('button', {name: 'Suggest another time', exact: true}).click();
@@ -65,10 +61,10 @@ test('the timetable aligns starts across December dates and two people can excha
     await host.getByLabel('Montréal time', {exact: true}).fill('10:15');
     await host.getByRole('button', {name: 'Add to picks'}).click();
     await block(host, 22, '10:15').waitFor({state: 'attached'});
-    const evening = await startY(host, 11, '19:00');
+    const evening = await startY(host, 11, '19:30');
     const morning = await startY(host, 22, '10:15');
-    const currentHalfHour = await startY(host, 11, '19:30') - evening;
-    assert.ok(Math.abs(evening - morning - 17.5 * currentHalfHour) < 1,
+    const currentHalfHour = await startY(host, 11, '20:00') - evening;
+    assert.ok(Math.abs(evening - morning - 18.5 * currentHalfHour) < 1,
       'A custom start at 10:15 AM uses the exact minute on the shared axis');
     await block(host, 22, '10:15').click();
     assert.ok(await details.getByRole('checkbox', {name: /Coffee at the market/}).isChecked());
@@ -134,16 +130,18 @@ test('removed listings drop out of shared plans while the viewing and category c
     const removedSlots = [
       '11-danses', '13-danses-stream', '12-drypoint', '16-crafterhours', '18-puces-pop',
       '19-infinite-zine', '19-giri-kedaton', '19-disco-patin', '21-mitaine-perdue',
-      '22-drink-and-draw', '22-paruline'
+      '22-drink-and-draw', '22-paruline', '15-le-cid', '11-printemps', '11-paradise-lost',
+      '13-noel', '11-vav', '11-fofa'
     ];
     const oldPlan = {version: 1, id: '0ddca11e11223344', side: 0, custom: [], votes: [
-      {rev: 1, picks: [...removedSlots, '11-zagazow']}, {rev: -1, picks: []}
+      {rev: 1, picks: [...removedSlots, '11-zagazow', '13-lignes-de-fuite']}, {rev: -1, picks: []}
     ]};
     const hash = Buffer.from(JSON.stringify(oldPlan)).toString('base64url');
     await page.goto(base + '/m/#m=' + hash);
     const picks = page.locator('#agenda');
     await picks.getByText('Zagazow', {exact: true}).waitFor();
-    assert.equal(await picks.getByRole('checkbox').count(), 1, 'Removed activities are dropped from old picks');
+    await picks.getByText('Lignes de fuite — VIEWING', {exact: true}).waitFor();
+    assert.equal(await picks.getByRole('checkbox').count(), 2, 'Removed activities are dropped from old picks');
     await page.getByRole('button', {name: 'Back to timetable'}).click();
 
     const listedIds = await page.evaluate(async () => {
