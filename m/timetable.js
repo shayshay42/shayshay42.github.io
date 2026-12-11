@@ -1,3 +1,5 @@
+import { categoryLabel, categoryOf, colorTimeBlock } from './categories.js';
+
 const weekday = new Intl.DateTimeFormat('en-CA', { weekday: 'short', timeZone: 'UTC' });
 
 function node(tag, className, text) {
@@ -72,15 +74,20 @@ export function renderTimetable({ container, slots, firstDay, lastDay, plan, dat
     button.dataset.day = day;
     button.dataset.time = time ?? 'flex';
     button.setAttribute('aria-haspopup', 'dialog');
+    colorTimeBlock(button, activities);
     button.append(node('span', 'block-name', title));
     if (activities.length > 1) button.append(node('span', 'block-count', '+' + (activities.length - 1)));
 
     const matched = activities.some(slot => plan.mine.has(slot.id) && plan.theirs.has(slot.id));
     const mine = activities.some(slot => plan.mine.has(slot.id));
     const theirs = activities.some(slot => plan.theirs.has(slot.id));
-    const pick = matched ? 'both' : mine ? 'mine' : theirs ? 'theirs' : '';
-    if (pick) button.dataset.pick = pick;
-    const names = activities.map(slot => slot.title).join(' / ');
+    const pick = matched ? 'both' : mine && theirs ? 'separate' : mine ? 'mine' : theirs ? 'theirs' : '';
+    const shortStatus = { both: 'Both', separate: 'Split', mine: 'You', theirs: 'Them' };
+    if (pick) {
+      button.dataset.pick = pick;
+      button.append(node('span', 'block-pick', shortStatus[pick]));
+    }
+    const names = activities.map(slot => slot.title + ' (' + categoryLabel(categoryOf(slot)) + ')').join(' / ');
     const label = dateLabel(day) + ', ' + timeLabel(time) + ' — ' + names;
     const status = matched ? ' · Shared pick' : mine && theirs ? ' · Separate picks' : mine ? ' · Your pick' : theirs ? ' · Their pick' : '';
     button.title = label + status;

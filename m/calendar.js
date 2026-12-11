@@ -1,6 +1,7 @@
 import { events } from './events.js';
 import { createPlan } from './plan.js';
 import { renderTimetable } from './timetable.js';
+import { categoryOf, categoryBadge, renderCategoryLegend } from './categories.js';
 
 const byId = id => document.getElementById(id);
 const firstDay = 11;
@@ -56,7 +57,7 @@ function slotRow(slot) {
   input.setAttribute('aria-label', [slot.title, dateLabel(slot.day), timeLabel(slot.time)].join(', '));
   const title = element('label', 'slot-title', slot.title);
   title.htmlFor = input.id;
-  info.append(title);
+  info.append(title, categoryBadge(categoryOf(slot)));
   const meta = element('span', 'slot-meta');
   if (slot.url) {
     const link = element('a', '', slot.venue);
@@ -140,12 +141,14 @@ function render() {
   agenda.replaceChildren();
   const grid = byId('timetable');
   grid.hidden = comparing;
+  byId('category-legend').hidden = comparing;
   if (comparing) {
     for (const d of new Set(picked.map(slot => slot.day))) {
       agenda.append(element('h3', 'pick-date', dateLabel(d)), listFor(picked.filter(slot => slot.day === d)));
     }
     if (!picked.length) agenda.append(element('p', 'empty', 'Select an activity in the timetable to make your first pick.'));
   } else {
+    renderCategoryLegend(byId('category-legend'), slots.map(categoryOf));
     renderTimetable({ container: grid, slots, firstDay, lastDay, plan, dateLabel, timeLabel, onOpen: openActivities });
     if (openGroup && byId('activity-dialog').open) byId('activity-options').replaceChildren(listFor(openGroup));
   }

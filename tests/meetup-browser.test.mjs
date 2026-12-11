@@ -126,3 +126,67 @@ test('the timetable aligns starts across December dates and two people can excha
     await browser.close();
   }
 });
+
+test('December additions, category colors and picks survive the calendar update', async () => {
+  const browser = await chromium.launch({channel: process.env.BROWSER_CHANNEL || undefined});
+  try {
+    const page = await browser.newPage();
+    // A pre-update share link includes both the live and streaming Danses d’hiver.
+    const oldPlan = {version: 1, id: '0ddca11e11223344', side: 0, custom: [], votes: [
+      {rev: 1, picks: ['11-danses', '13-danses-stream', '11-zagazow']}, {rev: -1, picks: []}
+    ]};
+    const hash = Buffer.from(JSON.stringify(oldPlan)).toString('base64url');
+    await page.goto(base + '/m/#m=' + hash);
+    const picks = page.locator('#agenda');
+    await picks.getByText('Zagazow', {exact: true}).waitFor();
+    assert.equal(await picks.getByRole('checkbox').count(), 1, 'Removed activities are dropped from old picks');
+    await page.getByRole('button', {name: 'Back to timetable'}).click();
+
+    const labels = await page.locator('.time-block').evaluateAll(nodes =>
+      nodes.map(node => node.getAttribute('aria-label')).join('\n'));
+    assert.doesNotMatch(labels, /Danses d[’']hiver/i);
+    for (const activity of [/Palombi|drypoint|gravure|printmaking/i, /Crafterhours|bookbinding|scrap.binding/i,
+      /Puces POP/i, /zine/i, /gamelan|Giri Kedaton/i, /disco/i, /mitaine perdue|lost mitten/i,
+      /drink (?:and|&) draw/i, /Paruline/i]) {
+      assert.match(labels, activity, 'The new activities are discoverable on the timetable');
+    }
+
+    const legend = page.locator('#category-legend');
+    const viewing = block(page, 13, '18:00');
+    assert.match(await viewing.getAttribute('aria-label'), /viewing/i);
+    assert.equal(await viewing.getAttribute('data-categories'), 'fashion');
+    const swatch = legend.getByText('Fashion', {exact: true});
+    const fashionColor = await swatch.evaluate(node => getComputedStyle(node, '::before').backgroundColor);
+    assert.match(fashionColor, /^rgb\(/, 'The fashion swatch has an opaque fill');
+    const channels = fashionColor.match(/\d+/g).map(Number);
+    assert.ok(Math.min(...channels) >= 160 && Math.max(...channels) > Math.min(...channels),
+      'Fashion has a light, chromatic pastel swatch');
+    assert.equal(await viewing.evaluate(node => getComputedStyle(node).backgroundColor), fashionColor);
+    await viewing.click();
+    const details = page.locator('#activity-dialog');
+    await details.getByText('Fashion', {exact: true}).waitFor();
+    const url = await details.getByRole('link').getAttribute('href');
+    assert.match(url, /^https:\/\/lignesdefuite\.studio\/(?:fr\/)?happenings\/events\/viewing\/?$/);
+    await page.keyboard.press('Escape');
+
+    const mixed = block(page, 11, '20:00');
+    const categories = (await mixed.getAttribute('data-categories')).split(' ').sort();
+    assert.deepEqual(categories, ['comedy', 'theatre']);
+    const bands = await mixed.evaluate(node => getComputedStyle(node).backgroundImage);
+    for (const name of ['Theatre', 'Comedy']) {
+      const color = await legend.getByText(name, {exact: true}).evaluate(node =>
+        getComputedStyle(node, '::before').backgroundColor);
+      assert.ok(bands.includes(color), name + ' has its own band on the simultaneous time slot');
+    }
+    await mixed.click();
+    await details.getByText('Theatre', {exact: true}).waitFor();
+    await details.getByText('Comedy', {exact: true}).waitFor();
+    await details.getByRole('checkbox', {name: /Zagazow/}).check();
+    await page.keyboard.press('Escape');
+    assert.equal(await mixed.getAttribute('data-pick'), 'both');
+    assert.equal(await mixed.evaluate(node => getComputedStyle(node).backgroundImage), bands,
+      'Showing a shared pick preserves both category colors');
+  } finally {
+    await browser.close();
+  }
+});
