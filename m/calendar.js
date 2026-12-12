@@ -197,44 +197,8 @@ byId('suggest-form').addEventListener('submit', event => {
   byId('status').textContent = 'Added ' + title + ' to your picks.';
 });
 
-function fillShareDialog() {
-  byId('share-url').value = plan.shareUrl();
-  const picked = daySlots().filter(slot => plan.mine.has(slot.id));
-  byId('copy-list').disabled = !picked.length;
-  byId('share-text').hidden = true;
-  byId('share-text').value = ['My picks for Montréal · December 2026', ...picked.map(slot =>
-    dateLabel(slot.day) + ' · ' + timeLabel(slot.time) + ' — ' + slot.title +
-      (slot.venue ? ' (' + slot.venue + ')' : '')
-  )].join('\n');
-  byId('copy-status').textContent = '';
-}
-byId('share').addEventListener('click', () => {
-  fillShareDialog();
-  byId('share-dialog').showModal();
-  byId('copy').focus();
-});
-async function copyField(id, success) {
-  const field = byId(id);
-  try {
-    await navigator.clipboard.writeText(field.value);
-    byId('copy-status').textContent = success;
-  } catch {
-    field.hidden = false;
-    field.focus();
-    field.select();
-    byId('copy-status').textContent = 'Copy the selected text to share it.';
-  }
-}
-byId('copy').addEventListener('click', () => copyField('share-url', 'Link copied.'));
-byId('copy-list').addEventListener('click', () => copyField('share-text', 'Picks copied.'));
-
-if (['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)) {
-  byId('share-help').textContent = 'This preview link opens on this computer. To send your dates and activities to someone else, copy your picks as text.';
-}
-
 function openPlan() {
   comparing = plan.shared && (plan.mine.size > 0 || plan.theirs.size > 0);
-  byId('share-dialog').close();
   byId('activity-dialog').close();
   byId('suggest-dialog').close();
   render();
@@ -258,7 +222,8 @@ async function refreshCatalog() {
     if (!plan || planHash !== location.hash) {
       plan = createPlan(slotIds);
       planHash = location.hash;
-      for (const id of ['share', 'suggest', 'switch-view']) byId(id).disabled = false;
+      byId('suggest').disabled = false;
+      byId('switch-view').disabled = false;
       openPlan();
       return;
     }
@@ -273,7 +238,6 @@ async function refreshCatalog() {
       if (!openGroup) byId('activity-dialog').close();
     }
     render();
-    if (byId('share-dialog').open) fillShareDialog();
     if (!focused.isConnected) {
       const replacement = focused.id ? byId(focused.id) : focused.matches('.time-block')
         ? timeBlock({ day: focused.dataset.day, time: focused.dataset.time }) : null;

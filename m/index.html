@@ -7,19 +7,15 @@
   <title>M · December in Montréal</title>
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../style.css">
-  <link rel="stylesheet" href="calendar.css?v=2">
-  <script src="calendar.js?v=2" type="module"></script>
+  <link rel="stylesheet" href="calendar.css?v=3">
+  <script src="calendar.js?v=3" type="module"></script>
 </head>
 <body>
   <main class="planner">
     <h1 class="visually-hidden">Meetup calendar</h1>
-    <nav class="toolbar" aria-label="Calendar navigation">
-      <a class="back" href="../"><span aria-hidden="true">←</span> Notebook</a>
-      <img class="calendar-drawing" src="unicorn.webp" width="720" height="472" alt="A hand-drawn unicorn with a little smile.">
-      <button class="action" id="share" type="button" disabled>Share picks <span aria-hidden="true">↗</span></button>
-    </nav>
+    <img class="calendar-drawing" src="unicorn.webp" width="720" height="472" alt="A hand-drawn unicorn with a little smile.">
 
-    <noscript>Enable JavaScript to choose dates and share your picks.</noscript>
+    <noscript>Enable JavaScript to view the timetable and choose activities.</noscript>
     <div class="section-bar planner-tools">
       <div class="range-tools">
         <h2 id="agenda-title" hidden></h2>
@@ -61,18 +57,5 @@
     </form>
   </dialog>
 
-  <dialog id="share-dialog" aria-labelledby="share-title" aria-describedby="share-help">
-    <div class="section-bar">
-      <h2 id="share-title">Share your picks</h2>
-      <form method="dialog"><button class="text-action" aria-label="Close share dialog">Close</button></form>
-    </div>
-    <p id="share-help">Send this link. After adding their picks, the other person can send a new link back so you can see which times work for both of you.</p>
-    <label class="visually-hidden" for="share-url">Link to your picks</label>
-    <input type="url" readonly id="share-url" dir="ltr">
-    <button class="action" type="button" id="copy">Copy link</button>
-    <button class="text-action" type="button" id="copy-list">Copy picks as text</button>
-    <textarea id="share-text" readonly hidden aria-label="Picks to copy"></textarea>
-    <p role="status" id="copy-status"></p>
-  </dialog>
 </body>
 </html>

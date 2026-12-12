@@ -4,14 +4,6 @@ import assert from 'node:assert/strict';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const base = (process.env.BASE_URL || 'http://127.0.0.1:4173').replace(/\/$/, '');
 
-async function sharePicks(page) {
-  await page.getByRole('button', {name: /^Share picks/}).click();
-  const dialog = page.getByRole('dialog');
-  const url = await dialog.getByRole('textbox', {name: 'Link to your picks'}).inputValue();
-  await dialog.getByRole('button', {name: 'Close share dialog'}).click();
-  return url;
-}
-
 function block(page, day, time) {
   return page.locator(`#timetable .time-block[data-day="${day}"][data-time="${time}"]`);
 }
@@ -110,16 +102,18 @@ async function startY(page, day, time) {
   return block(page, day, time).evaluate(node => node.getBoundingClientRect().top);
 }
 
-test('the timetable aligns starts across December dates and two people can exchange picks', async () => {
+test('the timetable aligns starts across December dates and remembers personal picks', async () => {
   const browser = await chromium.launch({channel: process.env.BROWSER_CHANNEL || undefined});
   try {
     const host = await browser.newPage();
-    const guest = await browser.newPage({viewport: {width: 320, height: 640}});
     await host.goto(base + '/', {waitUntil: 'domcontentloaded'});
     const entry = host.getByRole('link', {name: /^M .*meetup calendar/i});
     assert.equal(await entry.innerText(), 'M');
     await entry.click();
     await host.getByRole('heading', {name: 'Meetup calendar'}).waitFor();
+    assert.ok(await host.getByRole('img', {name: /unicorn/i}).isVisible());
+    assert.equal(await host.getByRole('link', {name: /notebook/i}).count(), 0);
+    assert.equal(await host.getByRole('button', {name: /share picks/i}).count(), 0);
     const headers = host.locator('#timetable .day-heading');
     await headers.first().waitFor();
     const columns = await headers.evaluateAll(nodes => nodes.map(node => ({
@@ -160,34 +154,20 @@ test('the timetable aligns starts across December dates and two people can excha
     assert.ok(await details.getByRole('checkbox', {name: /Coffee at the market/}).isChecked());
     await host.keyboard.press('Escape');
 
-    const invitation = await sharePicks(host);
-    await guest.goto(base + '/m/');
-    await guest.getByRole('button', {name: /^View picks/}).waitFor();
-    // Both users open incoming links in a tab that already has the calendar loaded.
-    await guest.goto(invitation);
-    const guestCoffee = guest.getByRole('listitem').filter({hasText: 'Coffee at the market'});
-    await guestCoffee.getByText('Their pick', {exact: true}).waitFor();
-    assert.equal(await guestCoffee.getByRole('checkbox').isChecked(), false);
-    await guestCoffee.getByRole('checkbox').click();
-    await guestCoffee.getByText('Both picked', {exact: true}).waitFor();
-    assert.ok(await guest.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
-      'The shared agenda fits a 320px viewport');
-
-    const reply = await sharePicks(guest);
-    await host.goto(reply);
+    await host.setViewportSize({width: 320, height: 640});
+    await host.reload();
+    await host.getByRole('button', {name: /^View picks/}).click();
     const hostCoffee = host.getByRole('listitem').filter({hasText: 'Coffee at the market'});
     const hostPlay = host.getByRole('listitem').filter({hasText: 'Tout ça'});
-    await hostCoffee.getByText('Both picked', {exact: true}).waitFor();
+    await hostCoffee.getByText('Your pick', {exact: true}).waitFor();
     await hostPlay.getByText('Your pick', {exact: true}).waitFor();
-    await host.reload();
-    await hostCoffee.getByText('Both picked', {exact: true}).waitFor();
+    assert.ok(await hostCoffee.getByRole('checkbox').isChecked());
     assert.ok(await hostPlay.getByRole('checkbox').isChecked());
-    await guest.reload();
-    await guestCoffee.getByText('Both picked', {exact: true}).waitFor();
-    assert.equal(await guest.getByRole('checkbox', {name: /^Tout ça,/}).isChecked(), false);
+    assert.ok(await host.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      'The picks agenda fits a 320px viewport');
 
-    await guest.getByRole('button', {name: 'Back to timetable'}).click();
-    const timetable = guest.locator('#timetable');
+    await host.getByRole('button', {name: 'Back to timetable'}).click();
+    const timetable = host.locator('#timetable');
     const lastDay = timetable.locator('.day-heading[data-day="22"]');
     const hourLabel = timetable.locator('.time-axis .hour-label').last();
     await timetable.evaluate(node => node.scrollTo({left: 0, top: 0, behavior: 'instant'}));
@@ -206,7 +186,7 @@ test('the timetable aligns starts across December dates and two people can excha
     const label = await hourLabel.boundingBox();
     assert.ok(Math.abs(label.x - firstLabelX) < 1 && label.x >= frame.x,
       'The hour labels stay pinned to the left as the date columns scroll');
-    assert.ok(await guest.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+    assert.ok(await host.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
       'Only the timetable scrolls horizontally on mobile');
   } finally {
     await browser.close();
@@ -227,6 +207,8 @@ test('removed listings drop out of shared plans while the viewing and category c
       {rev: 1, picks: [...removedSlots, '11-zagazow', '13-lignes-de-fuite']}, {rev: -1, picks: []}
     ]};
     const hash = Buffer.from(JSON.stringify(oldPlan)).toString('base64url');
+    await page.goto(base + '/m/');
+    await block(page, 11, '19:30').waitFor();
     await page.goto(base + '/m/#m=' + hash);
     const picks = page.locator('#agenda');
     await picks.getByText('Zagazow', {exact: true}).waitFor();
