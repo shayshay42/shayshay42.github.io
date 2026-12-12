@@ -8,6 +8,23 @@ function block(page, day, time) {
   return page.locator(`#timetable .time-block[data-day="${day}"][data-time="${time}"]`);
 }
 
+async function copyPicksLink(page) {
+  // Capture what the Copy link button writes without touching the system clipboard.
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {writeText: async text => { window.copiedPicks = text; }}
+    });
+  });
+  await page.getByRole('button', {name: /^Share picks/i}).click();
+  const dialog = page.locator('#share-dialog');
+  await dialog.getByRole('button', {name: 'Copy link'}).click();
+  const link = await page.evaluate(() => window.copiedPicks);
+  assert.equal(link, await dialog.locator('#share-url').inputValue());
+  await page.keyboard.press('Escape');
+  return link;
+}
+
 test('an open calendar replaces outdated listings and keeps both people’s remaining picks', async () => {
   const browser = await chromium.launch({channel: process.env.BROWSER_CHANNEL || undefined});
   try {
@@ -102,7 +119,7 @@ async function startY(page, day, time) {
   return block(page, day, time).evaluate(node => node.getBoundingClientRect().top);
 }
 
-test('the timetable aligns starts across December dates and remembers personal picks', async () => {
+test('the timetable aligns dates, remembers picks and shares them between two visitors', async () => {
   const browser = await chromium.launch({channel: process.env.BROWSER_CHANNEL || undefined});
   try {
     const host = await browser.newPage();
@@ -111,9 +128,13 @@ test('the timetable aligns starts across December dates and remembers personal p
     assert.equal(await entry.innerText(), 'M');
     await entry.click();
     await host.getByRole('heading', {name: 'Meetup calendar'}).waitFor();
-    assert.ok(await host.getByRole('img', {name: /unicorn/i}).isVisible());
+    const unicorn = host.getByRole('img', {name: /unicorn/i});
+    assert.ok(await unicorn.isVisible());
+    const drawing = await unicorn.boundingBox();
+    const planner = await host.locator('.planner').boundingBox();
+    assert.ok(Math.abs(drawing.x + drawing.width / 2 - planner.x - planner.width / 2) < 2,
+      'The unicorn is centered above the timetable');
     assert.equal(await host.getByRole('link', {name: /notebook/i}).count(), 0);
-    assert.equal(await host.getByRole('button', {name: /share picks/i}).count(), 0);
     const headers = host.locator('#timetable .day-heading');
     await headers.first().waitFor();
     const columns = await headers.evaluateAll(nodes => nodes.map(node => ({
@@ -165,6 +186,20 @@ test('the timetable aligns starts across December dates and remembers personal p
     assert.ok(await hostPlay.getByRole('checkbox').isChecked());
     assert.ok(await host.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
       'The picks agenda fits a 320px viewport');
+
+    const invitation = await copyPicksLink(host);
+    const guest = await browser.newPage({viewport: {width: 320, height: 640}});
+    await guest.goto(invitation);
+    const guestCoffee = guest.locator('#agenda li').filter({hasText: 'Coffee at the market'});
+    await guestCoffee.getByText('Their pick', {exact: true}).waitFor();
+    assert.equal(await guestCoffee.getByRole('checkbox').isChecked(), false);
+    await guestCoffee.getByRole('checkbox').check();
+    await guestCoffee.getByText('Both picked', {exact: true}).waitFor();
+    const reply = await copyPicksLink(guest);
+    assert.notEqual(reply, invitation);
+    await host.goto(reply);
+    await hostCoffee.getByText('Both picked', {exact: true}).waitFor();
+    await hostPlay.getByText('Your pick', {exact: true}).waitFor();
 
     await host.getByRole('button', {name: 'Back to timetable'}).click();
     const timetable = host.locator('#timetable');
