@@ -248,8 +248,8 @@ test('removed listings drop out of shared plans while the viewing and category c
       assert.ok(bands.includes(color), name + ' has its own band on the simultaneous time slot');
     }
     await mixed.click();
-    await details.getByText('Theatre', {exact: true}).waitFor();
-    await details.getByText('Comedy', {exact: true}).waitFor();
+    await details.getByRole('listitem').filter({hasText: 'Suzanne va sortir'}).getByText('Theatre', {exact: true}).waitFor();
+    await details.getByRole('listitem').filter({hasText: 'Zagazow'}).getByText('Comedy', {exact: true}).waitFor();
     await details.getByRole('checkbox', {name: /Zagazow/}).check();
     await page.keyboard.press('Escape');
     assert.equal(await mixed.getAttribute('data-pick'), 'both');

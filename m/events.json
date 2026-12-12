@@ -124,5 +124,61 @@
     "url": "https://www.placedesarts.com/evenement/casse-noisette-grands-ballets",
     "detail": "Les Grands Ballets with live orchestra · 2 h 10 including intermission · $79–194",
     "slots": [{ "time": "19:30", "days": [22] }]
+  },
+  {
+    "id": "morality-bites",
+    "category": "theatre",
+    "title": "Morality Bites!",
+    "venue": "Centaur Theatre Gallery",
+    "url": "https://centaurtheatre.com/shows/morality-bites/",
+    "detail": "Two short readings in English. The audience weighs in on the characters’ choices. Free admission.",
+    "slots": [{ "time": "19:30", "days": [14] }]
+  },
+  {
+    "id": "hooligan-theory",
+    "category": "theatre",
+    "title": "Hooligan Theory",
+    "venue": "Centaur Theatre",
+    "url": "https://centaurtheatre.com/shows/hooligan-theory/",
+    "detail": "Geordie Theatre · Two teens connect through graffiti and physics · English · 55 min, followed by a cast Q&A · $29 adult",
+    "slots": [{ "time": "19:00", "days": [11] }]
+  },
+  {
+    "id": "swashbuckling",
+    "category": "theatre",
+    "title": "Swashbuckling (De cape et d’épée)",
+    "venue": "Centaur Theatre",
+    "url": "https://centaurtheatre.com/shows/swashbuckling-or-de-cape-et-depee/",
+    "detail": "English · Two brothers revisit the sword fights of their childhood · $35 regular",
+    "slots": [
+      { "time": "20:00", "days": [11, 12, 16, 19] },
+      { "time": "19:00", "days": [13] },
+      { "time": "20:00", "days": [15], "detail": "French · Two brothers revisit the sword fights of their childhood · $35 regular" },
+      { "time": "20:00", "days": [17], "detail": "French · Post-show conversation with the actors · $35 regular" },
+      { "time": "20:00", "days": [18], "detail": "English · Post-show conversation with the actors · $35 regular" },
+      { "id": "swashbuckling-matinee", "time": "14:00", "days": [12, 13, 20] },
+      { "id": "swashbuckling-matinee", "time": "14:00", "days": [19], "detail": "French · Two brothers revisit the sword fights of their childhood · $35 regular" }
+    ]
+  },
+  {
+    "id": "les-devots",
+    "category": "theatre",
+    "title": "Les Dévots",
+    "venue": "Espace Libre",
+    "url": "https://espacelibre.qc.ca/evenement/les-devots/",
+    "detail": "Contemporary opera in French · Three perspectives on what Orpheus sacrifices for love and art · $25 holiday rate or $43 regular",
+    "slots": [
+      { "time": "16:00", "days": [12] },
+      { "time": "19:30", "days": [15] }
+    ]
+  },
+  {
+    "id": "confabulation-home",
+    "category": "theatre",
+    "title": "Confabulation: Home for the Holidays",
+    "venue": "Centaur Theatre",
+    "url": "https://centaurtheatre.com/shows/confabulation-presents-home-for-the-holidays/",
+    "detail": "Six storytellers tell true family stories in English, with live music by Sarah Segal-Lazar · $26 adult",
+    "slots": [{ "time": "19:30", "days": [12] }]
   }
 ]
