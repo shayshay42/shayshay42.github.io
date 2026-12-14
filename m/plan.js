@@ -25,7 +25,7 @@ function storageWrite(key, value) {
 }
 
 function validCustom(day, time, title) {
-  return Number.isInteger(day) && day >= 11 && day <= 22 &&
+  return day === 17 &&
     typeof time === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time) &&
     typeof title === 'string' && title.trim().length > 0 && title.length <= 120 &&
     !/[\u0000-\u001f\u007f]/.test(title);
@@ -161,6 +161,7 @@ export function createPlan(validSlotIds) {
       const binary = Array.from(bytes, byte => String.fromCharCode(byte)).join('');
       const encoded = btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
       const url = new URL(location.href);
+      url.searchParams.set('v', '5');
       url.hash = 'm=' + encoded;
       return url.href;
     }

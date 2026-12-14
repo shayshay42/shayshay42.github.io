@@ -1,26 +1,22 @@
-// Dates are in December 2026, and times are local to Montréal.
+// All sessions take place on December 17, 2026, in Montréal time.
+const localTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+
 function normalizeListings(listings) {
   if (!Array.isArray(listings)) throw new Error('Invalid event catalog');
   const known = new Set();
   return listings.flatMap(({ slots, ...listing }) => {
     if (!Array.isArray(slots) || !slots.length) throw new Error('Missing event times');
     return slots.map(slot => {
-      const event = { ...listing, ...slot };
-      const fields = [event.id, event.title, event.category, event.venue, event.detail];
-      const hasTime = typeof event.time === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(event.time);
+      const event = { ...listing, ...slot, activityId: listing.id };
+      const fields = [event.id, event.title, event.category, event.venue, event.price, event.detail, event.activityId];
       if (!fields.every(field => typeof field === 'string' && field.trim()) ||
-          typeof event.url !== 'string' || new URL(event.url).protocol !== 'https:' ||
-          (event.time !== null && !hasTime) || !Array.isArray(event.days) || !event.days.length) {
-        throw new Error('Invalid event listing');
+          new URL(event.url).protocol !== 'https:' || new URL(listing.url).protocol !== 'https:' ||
+          !localTime.test(event.time) || (event.end && (!localTime.test(event.end) || event.end <= event.time)) ||
+          !Array.isArray(event.days) || event.days.length !== 1 || event.days[0] !== 17) {
+        throw new Error('Invalid Thursday listing');
       }
-
-      for (const day of event.days) {
-        const key = day + '-' + event.id;
-        if (!Number.isInteger(day) || day < 11 || day > 22 || known.has(key)) {
-          throw new Error('Invalid or duplicate event date');
-        }
-        known.add(key);
-      }
+      if (known.has(event.id)) throw new Error('Duplicate session ID');
+      known.add(event.id);
       return event;
     });
   });

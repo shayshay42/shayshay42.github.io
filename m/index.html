@@ -4,57 +4,51 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#ffffff">
-  <title>M · December in Montréal</title>
+  <title>M · Thursday, December 17, 2026 · Montréal</title>
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../style.css">
-  <link rel="stylesheet" href="calendar.css?v=4">
-  <script src="calendar.js?v=4" type="module"></script>
+  <link rel="stylesheet" href="calendar.css?v=5">
+  <script src="calendar.js?v=5" type="module"></script>
 </head>
 <body>
   <main class="planner">
-    <h1 class="visually-hidden">Meetup calendar</h1>
     <header class="calendar-header">
+      <h1><time datetime="2026-12-17">Thursday<span class="comma">,</span> <span class="date">Dec 17</span></time></h1>
       <img class="calendar-drawing" src="unicorn.webp" width="720" height="472" alt="A hand-drawn unicorn with a little smile.">
       <button class="action" id="share" type="button" aria-haspopup="dialog" disabled>Share picks</button>
     </header>
 
-    <noscript>Enable JavaScript to view the timetable and choose activities.</noscript>
-    <div class="section-bar planner-tools">
-      <div class="range-tools">
-        <h2 id="agenda-title" hidden></h2>
-        <div id="scroll-days" hidden>
-          <button id="earlier" type="button" aria-label="Show earlier days" aria-controls="timetable">←</button>
-          <button id="later" type="button" aria-label="Show later days" aria-controls="timetable">→</button>
-        </div>
+    <noscript>Enable JavaScript to see Thursday’s activities and choose times.</noscript>
+    <div class="planner-tools">
+      <div class="filters" role="group" aria-label="Show activities">
+        <button type="button" data-filter="all" aria-pressed="true">All</button>
+        <button type="button" data-filter="hands" aria-pressed="false">Hands-on</button>
+        <button type="button" data-filter="shows" aria-pressed="false">Shows</button>
+        <button type="button" data-filter="picks" id="picks" aria-pressed="false">Picks (0)</button>
       </div>
-      <div class="toolbar-actions">
-        <button class="text-action" type="button" id="suggest" disabled>Suggest another time</button>
-        <button class="text-action" type="button" id="switch-view" aria-pressed="false" disabled>View picks</button>
-      </div>
+      <button class="text-action" type="button" id="suggest" aria-haspopup="dialog" disabled><span aria-hidden="true">+</span> Suggest</button>
     </div>
-    <div id="category-legend" role="group" aria-label="Event types"></div>
-    <p id="catalog-error" hidden role="status">Couldn't load the calendar. <button id="retry" class="text-action" type="button">Try again</button></p>
-    <section id="timetable" aria-label="December 11 to 22 timetable, Montréal time" tabindex="0"></section>
-    <div id="agenda" role="region" aria-labelledby="agenda-title" hidden></div>
+    <p id="catalog-error" hidden role="status">Couldn’t load Thursday’s options. <button id="retry" class="text-action" type="button">Try again</button></p>
+    <p class="empty" id="empty" hidden></p>
+    <ul id="activities" aria-label="Thursday’s activities in Montréal time" aria-busy="true"></ul>
     <p class="visually-hidden" id="status" role="status"></p>
   </main>
 
-  <dialog id="activity-dialog" aria-labelledby="activity-heading">
+  <dialog id="booking-dialog" aria-labelledby="booking-title">
     <div class="section-bar">
-      <h2 id="activity-heading"></h2>
-      <form method="dialog"><button class="text-action" aria-label="Close activities">Close</button></form>
+      <h2 id="booking-title"></h2>
+      <form method="dialog"><button class="text-action" aria-label="Close booking times">Close</button></form>
     </div>
-    <div id="activity-options"></div>
+    <div id="booking-times"></div>
   </dialog>
 
   <dialog id="suggest-dialog" aria-labelledby="suggest-title">
     <div class="section-bar">
-      <h2 id="suggest-title">Suggest another time</h2>
+      <h2 id="suggest-title">Suggest a Thursday plan</h2>
       <form method="dialog"><button class="text-action" aria-label="Close suggestion">Close</button></form>
     </div>
     <form id="suggest-form">
       <label>Activity<input id="activity" name="activity" maxlength="80" placeholder="Coffee, a walk…" required></label>
-      <label>Day<select id="meet-day" name="day"></select></label>
       <label>Montréal time<input id="meet-time" name="time" type="time" required></label>
       <button class="action" type="submit">Add to picks</button>
     </form>
@@ -65,7 +59,7 @@
       <h2 id="share-title">Share your picks</h2>
       <form method="dialog"><button class="text-action" aria-label="Close share dialog">Close</button></form>
     </div>
-    <p id="share-help">This link includes your current picks. Send it to the other person, then ask them to share their picks back to see where you match.</p>
+    <p id="share-help">Send this link with your Thursday picks. Ask them to share a link back to see which times match.</p>
     <label class="visually-hidden" for="share-url">Link to your picks</label>
     <input type="url" readonly id="share-url" dir="ltr">
     <button class="action" type="button" id="copy">Copy link</button>

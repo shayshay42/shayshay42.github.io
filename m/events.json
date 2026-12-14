@@ -1,15 +1,125 @@
 [
   {
-    "id": "tout-ca",
-    "category": "theatre",
-    "title": "Tout ça",
-    "venue": "Théâtre de Quat’Sous",
-    "url": "https://quatsous.com/programmation/saison-2026-2027/tout-ca",
-    "detail": "French solo play · 1 hour",
+    "id": "faiseurs",
+    "category": "pottery",
+    "title": "Pottery wheel class",
+    "venue": "Les Faiseurs",
+    "address": "6564 boul. Saint-Laurent",
+    "price": "$75 each",
+    "detail": "Throw a bowl or cup in a small beginner class in French. Pick up your fired piece in 4–6 weeks.",
+    "url": "https://lesfaiseurs.ca/products/cours-initiation-poterie",
     "slots": [
-      { "time": "19:30", "days": [11, 15, 16] },
-      { "time": "16:00", "days": [12] },
-      { "time": "15:00", "days": [13] }
+      {"time": "10:00", "days": [17], "end": "12:30", "id": "faiseurs-1000", "url": "https://lesfaiseurs.ca/products/cours-initiation-poterie?variant=56206160429347"},
+      {"time": "13:30", "days": [17], "end": "16:00", "id": "faiseurs-1330", "url": "https://lesfaiseurs.ca/products/cours-initiation-poterie?variant=56072900444451"},
+      {"time": "18:00", "days": [17], "end": "20:30", "id": "faiseurs-1800", "url": "https://lesfaiseurs.ca/products/cours-initiation-poterie?variant=56140440371491"}
+    ]
+  },
+  {
+    "id": "lezard",
+    "category": "sculpture",
+    "title": "Clay sculpture",
+    "venue": "Lézard Créatif",
+    "address": "120 av. Laurier Ouest",
+    "price": "$30 + tax each",
+    "detail": "A quick introduction, then sculpt at your own pace. Clay and tools included. Take your piece home that day.",
+    "url": "https://lezard-creatif.ca/products/studio-libre-modelage",
+    "slots": [
+      {"time": "14:00", "days": [17], "end": "16:00", "id": "lezard-1400"},
+      {"time": "14:15", "days": [17], "end": "16:15", "id": "lezard-1415"},
+      {"time": "14:30", "days": [17], "end": "16:30", "id": "lezard-1430"},
+      {"time": "14:45", "days": [17], "end": "16:45", "id": "lezard-1445"},
+      {"time": "15:00", "days": [17], "end": "17:00", "id": "lezard-1500"},
+      {"time": "15:15", "days": [17], "end": "17:15", "id": "lezard-1515"},
+      {"time": "15:30", "days": [17], "end": "17:30", "id": "lezard-1530"},
+      {"time": "15:45", "days": [17], "end": "17:45", "id": "lezard-1545"},
+      {"time": "16:00", "days": [17], "end": "18:00", "id": "lezard-1600"}
+    ]
+  },
+  {
+    "id": "esencia",
+    "category": "painting",
+    "title": "Watercolour or acrylics",
+    "venue": "Studio Esencia",
+    "address": "1709 rue Atateken",
+    "price": "From $18.99 each",
+    "detail": "Self-guided watercolours ($21.99) or acrylics ($18.99 plus your canvas). The café closes at 9 PM.",
+    "url": "https://callai.ca/reserver/studio-esencia",
+    "slots": [
+      {"time": "17:45", "days": [17], "id": "esencia-1745"},
+      {"time": "18:00", "days": [17], "id": "esencia-1800"},
+      {"time": "18:15", "days": [17], "id": "esencia-1815"},
+      {"time": "18:30", "days": [17], "id": "esencia-1830"},
+      {"time": "18:45", "days": [17], "id": "esencia-1845"},
+      {"time": "19:00", "days": [17], "id": "esencia-1900"}
+    ]
+  },
+  {
+    "id": "sat-dinner",
+    "category": "dinner",
+    "title": "La vie, la mort, le dessert",
+    "venue": "SAT · Satosphère",
+    "address": "1201 boul. Saint-Laurent",
+    "price": "$190 each",
+    "detail": "Five courses, live opera and projections under the dome. Book both seats together by noon for a shared table.",
+    "url": "https://sat.qc.ca/en/events/la-vie-la-mort-le-dessert/",
+    "slots": [
+      {"time": "18:00", "end": "21:00", "days": [17]}
+    ]
+  },
+  {
+    "id": "artchaos",
+    "category": "painting",
+    "title": "Spin painting",
+    "venue": "ArtChaos",
+    "address": "31 rue Saint-Viateur Est",
+    "price": "$39 each",
+    "detail": "Try a practice spin, then pour paint onto a rotating canvas to take home. All supplies included.",
+    "url": "https://offthecouch.io/book/artchaos",
+    "slots": [
+      {"time": "18:15", "days": [17], "end": "19:15", "id": "artchaos-1815"},
+      {"time": "19:00", "days": [17], "end": "20:00", "id": "artchaos-1900"},
+      {"time": "19:30", "days": [17], "end": "20:30", "id": "artchaos-1930"},
+      {"time": "20:15", "days": [17], "end": "21:15", "id": "artchaos-2015"}
+    ]
+  },
+  {
+    "id": "livart",
+    "category": "drawing",
+    "title": "Live-model drawing",
+    "venue": "Le Livart",
+    "address": "3980 rue Saint-Denis",
+    "price": "$20 + tax each",
+    "detail": "Brittany Key hosts. Paper, charcoal and pencils included. Allow until 9 PM, as the booking form runs later than the 8:30 PM listing.",
+    "url": "https://lelivart.com/produit/atelier-de-modele-vivant-les-jeudis-18h30-a-20h30/",
+    "slots": [
+      {"time": "18:30", "days": [17], "id": "livart-1830"}
+    ]
+  },
+  {
+    "id": "figura",
+    "category": "drawing",
+    "title": "Long-pose life drawing",
+    "venue": "FIGURA",
+    "address": "48 rue Notre-Dame Ouest, loft 201",
+    "price": "$25.56 each",
+    "detail": "Draw from a nude model at your own pace. Bring supplies or buy charcoal and paper on site.",
+    "url": "https://www.eventbrite.ca/e/life-drawing-montreal-modele-vivant-montreal-tickets-1924250889209",
+    "slots": [
+      {"time": "18:30", "days": [17], "end": "20:30", "id": "figura-1830"}
+    ]
+  },
+  {
+    "id": "upstairs",
+    "category": "music",
+    "title": "Buena Vista Social Club tribute",
+    "venue": "Upstairs Jazz Bar & Grill",
+    "address": "1254 rue Mackay",
+    "price": "$17.50 + tax each",
+    "detail": "Andy Rubal’s Cuban jazz trio. Reserve a table before your set. Ages 18+.",
+    "url": "https://www.upstairsjazz.com/events/andy-rubal-cuban-jazz-tribute-to-buena-vista-social-club/",
+    "slots": [
+      {"id": "upstairs-1900", "time": "19:00", "days": [17]},
+      {"id": "upstairs-2130", "time": "21:30", "days": [17]}
     ]
   },
   {
@@ -17,13 +127,26 @@
     "category": "theatre",
     "title": "Suzanne va sortir",
     "venue": "Théâtre La Licorne",
+    "address": "4559 av. Papineau",
+    "price": "$45 regular",
+    "detail": "A French play inspired by a prison book club, followed by a discussion. Check the box office for returns.",
     "url": "https://theatrelalicorne.com/pieces/suzanne/",
-    "detail": "French theatre + discussion · Check returns",
+    "soldOut": true,
     "slots": [
-      { "time": "20:00", "days": [11, 18] },
-      { "time": "16:00", "days": [12, 19] },
-      { "time": "15:00", "days": [13] },
-      { "time": "19:00", "days": [15, 16, 17] }
+      {"time": "19:00", "end": "20:30", "days": [17]}
+    ]
+  },
+  {
+    "id": "heredis",
+    "category": "circus",
+    "title": "HEREDIS",
+    "venue": "Théâtre Maisonneuve · Place des Arts",
+    "address": "175 rue Sainte-Catherine Ouest",
+    "price": "$72.59–120.58 each",
+    "detail": "Les 7 Doigts brings the world of Assassin’s Creed to the stage with parkour and acrobatics. In French.",
+    "url": "https://www.placedesarts.com/en/event/heredis-spectacle-assassins-creed",
+    "slots": [
+      {"time": "19:30", "end": "21:30", "days": [17]}
     ]
   },
   {
@@ -31,154 +154,77 @@
     "category": "dance",
     "title": "KiT!",
     "venue": "La Chapelle Scènes Contemporaines",
+    "address": "3700 rue Saint-Dominique",
+    "price": "$27–47 each",
+    "detail": "Seven performers build living pictures from movement, objects and sound. In English with French surtitles.",
     "url": "https://www.lachapelle.org/fr/spectacles/kit",
-    "detail": "Dance · English and French surtitles · 75 min",
-    "slots": [{ "time": "19:30", "days": [14, 15, 17, 18] }]
+    "slots": [
+      {"time": "19:30", "end": "20:45", "days": [17]}
+    ]
   },
   {
-    "id": "zagazow",
+    "id": "chouinard",
+    "category": "dance",
+    "title": "Marie Chouinard · Mouvements",
+    "venue": "Monument-National",
+    "address": "1182 boul. Saint-Laurent",
+    "price": "$75–89 each",
+    "detail": "The dancers turn Henri Michaux’s 64 ink drawings into choreography as the images appear behind them.",
+    "url": "https://www.placedesarts.com/en/event/marie-chouinard-henri-michaux",
+    "slots": [
+      {"time": "20:00", "end": "21:30", "days": [17]}
+    ]
+  },
+  {
+    "id": "comedy-nest",
     "category": "comedy",
-    "title": "Zagazow",
-    "venue": "Théâtre Sainte-Catherine",
-    "url": "https://lepointdevente.com/billets/tsc261211001",
-    "detail": "French stand-up · Doors at 7:30 PM",
-    "slots": [{ "time": "20:00", "days": [11] }]
+    "title": "Home for the Ha-Lidays",
+    "venue": "The Comedy Nest · Montréal Forum",
+    "address": "2313 rue Sainte-Catherine Ouest, 3rd floor",
+    "price": "$15 each",
+    "detail": "Nine stand-ups in English, including Joey Elias and David Pryde. Doors at 7:15 PM. Ages 18+.",
+    "url": "https://comedynest.com/shows/home-for-the-halidays/",
+    "slots": [
+      {"time": "20:00", "end": "21:30", "days": [17]}
+    ]
   },
   {
-    "id": "sunday-improv",
-    "category": "comedy",
-    "title": "Sunday Night Improv",
-    "venue": "Théâtre Sainte-Catherine",
-    "url": "https://thepointofsale.com/tickets/sundaynightimprov2?lang=en",
-    "detail": "English improv · Doors at 6:30 PM",
-    "slots": [{ "time": "19:00", "days": [13, 20] }]
-  },
-  {
-    "id": "prince",
-    "category": "comedy",
-    "title": "Prince and Friends",
-    "venue": "Théâtre Sainte-Catherine",
-    "url": "https://lepointdevente.com/billets/tsc261125001",
-    "detail": "Stand-up · Doors at 7 PM · Check returns",
-    "slots": [{ "time": "19:30", "days": [16] }]
-  },
-  {
-    "id": "liz-miele",
-    "category": "comedy",
-    "title": "Liz Miele · Live Laugh Leave",
-    "venue": "Théâtre Sainte-Catherine",
-    "url": "https://lepointdevente.com/billets/livelaughleave",
-    "detail": "English stand-up · Doors at 7:30 PM",
-    "slots": [{ "time": "20:00", "days": [18] }]
-  },
-  {
-    "id": "big-book",
-    "category": "comedy",
-    "title": "The Big Book of Improv",
-    "venue": "Mile End Improv · Theatre VME",
-    "url": "https://www.mileendimprov.ca/events/bbofimprov",
-    "detail": "English improv · $5 or pay what you can at the door",
-    "slots": [{ "time": "20:30", "days": [11] }]
-  },
-  {
-    "id": "lignes-de-fuite",
-    "category": "fashion",
-    "title": "Lignes de fuite — VIEWING",
-    "venue": "Atelier Textile · Corridor",
-    "url": "https://lignesdefuite.studio/happenings/events/viewing",
-    "detail": "6–8 PM · Seven emerging designers · 4710 rue Saint-Ambroise · RSVP",
-    "slots": [{ "time": "18:00", "days": [13] }]
-  },
-  {
-    "id": "dogma",
-    "category": "circus",
-    "title": "DOGMA",
-    "venue": "USINE C · Salle 1",
-    "url": "https://usine-c.com/spectacle/dogma",
-    "detail": "Wordless circus by People Watching · 80 min · $65 regular",
-    "slots": [{ "time": "15:00", "days": [12] }]
-  },
-  {
-    "id": "sovereign-stitches",
-    "category": "fashion",
-    "title": "Sovereign Stitches + Wild Weaves",
-    "venue": "McCord Stewart Museum",
-    "url": "https://www.musee-mccord-stewart.ca/en/exhibitions/sovereign-stitches/",
-    "detail": "Suggested meetup at 6 PM · Indigenous fashion and textiles · Open until 9 PM · $10 online or $12 at the door",
-    "slots": [{ "time": "18:00", "days": [16] }]
+    "id": "swashbuckling",
+    "category": "theatre",
+    "title": "Swashbuckling · De cape et d’épée",
+    "venue": "Centaur Theatre",
+    "address": "453 rue Saint-François-Xavier",
+    "price": "$35 each",
+    "detail": "Two brothers revisit their childhood rivalry. In French, followed by a cast discussion.",
+    "url": "https://centaurtheatre.com/shows/swashbuckling-or-de-cape-et-depee/",
+    "slots": [
+      {"time": "20:00", "end": "21:20", "days": [17]}
+    ]
   },
   {
     "id": "vent-du-nord",
     "category": "music",
     "title": "Le Vent du Nord with the OSM",
     "venue": "Maison symphonique de Montréal",
-    "url": "https://www.placedesarts.com/evenement/le-vent-du-nord-osm",
-    "detail": "Québec folk with the Montréal Symphony Orchestra · 8–9:15 PM · Dancing in the foyer afterward · $91.98–177.06",
-    "slots": [{ "time": "20:00", "days": [17] }]
-  },
-  {
-    "id": "nutcracker",
-    "category": "dance",
-    "title": "The Nutcracker (Casse-Noisette)",
-    "venue": "Place des Arts · Salle Wilfrid-Pelletier",
-    "url": "https://www.placedesarts.com/evenement/casse-noisette-grands-ballets",
-    "detail": "Les Grands Ballets with live orchestra · 2 h 10 including intermission · $79–194",
-    "slots": [{ "time": "19:30", "days": [22] }]
-  },
-  {
-    "id": "morality-bites",
-    "category": "theatre",
-    "title": "Morality Bites!",
-    "venue": "Centaur Theatre Gallery",
-    "url": "https://centaurtheatre.com/shows/morality-bites/",
-    "detail": "Two short readings in English. The audience weighs in on the characters’ choices. Free admission.",
-    "slots": [{ "time": "19:30", "days": [14] }]
-  },
-  {
-    "id": "hooligan-theory",
-    "category": "theatre",
-    "title": "Hooligan Theory",
-    "venue": "Centaur Theatre",
-    "url": "https://centaurtheatre.com/shows/hooligan-theory/",
-    "detail": "Geordie Theatre · Two teens connect through graffiti and physics · English · 55 min, followed by a cast Q&A · $29 adult",
-    "slots": [{ "time": "19:00", "days": [11] }]
-  },
-  {
-    "id": "swashbuckling",
-    "category": "theatre",
-    "title": "Swashbuckling (De cape et d’épée)",
-    "venue": "Centaur Theatre",
-    "url": "https://centaurtheatre.com/shows/swashbuckling-or-de-cape-et-depee/",
-    "detail": "English · Two brothers revisit the sword fights of their childhood · $35 regular",
+    "address": "1600 rue Saint-Urbain",
+    "price": "$133.37–177.06 each",
+    "detail": "Québec folk with the Montréal Symphony Orchestra, followed by dancing in the foyer. Limited seats.",
+    "url": "https://www.placedesarts.com/en/event/le-vent-du-nord-osm",
     "slots": [
-      { "time": "20:00", "days": [11, 12, 16, 19] },
-      { "time": "19:00", "days": [13] },
-      { "time": "20:00", "days": [15], "detail": "French · Two brothers revisit the sword fights of their childhood · $35 regular" },
-      { "time": "20:00", "days": [17], "detail": "French · Post-show conversation with the actors · $35 regular" },
-      { "time": "20:00", "days": [18], "detail": "English · Post-show conversation with the actors · $35 regular" },
-      { "id": "swashbuckling-matinee", "time": "14:00", "days": [12, 13, 20] },
-      { "id": "swashbuckling-matinee", "time": "14:00", "days": [19], "detail": "French · Two brothers revisit the sword fights of their childhood · $35 regular" }
+      {"time": "20:00", "end": "21:15", "days": [17]}
     ]
   },
   {
-    "id": "les-devots",
-    "category": "theatre",
-    "title": "Les Dévots",
-    "venue": "Espace Libre",
-    "url": "https://espacelibre.qc.ca/evenement/les-devots/",
-    "detail": "Contemporary opera in French · Three perspectives on what Orpheus sacrifices for love and art · $25 holiday rate or $43 regular",
+    "id": "ikiru",
+    "category": "film",
+    "title": "Ikiru",
+    "venue": "Cinéma Public · Casa d’Italia",
+    "address": "505 rue Jean-Talon Est, entrance on Berri",
+    "price": "$12 each",
+    "detail": "Kurosawa’s portrait of a civil servant trying to make his last months count. In Japanese with English subtitles.",
+    "url": "https://cinemapublic.ticketacces.net/fr/organisation/representations/index.cfm?EvenementID=41040",
     "slots": [
-      { "time": "16:00", "days": [12] },
-      { "time": "19:30", "days": [15] }
+      {"time": "20:15", "end": "22:38", "days": [17]}
     ]
-  },
-  {
-    "id": "confabulation-home",
-    "category": "theatre",
-    "title": "Confabulation: Home for the Holidays",
-    "venue": "Centaur Theatre",
-    "url": "https://centaurtheatre.com/shows/confabulation-presents-home-for-the-holidays/",
-    "detail": "Six storytellers tell true family stories in English, with live music by Sarah Segal-Lazar · $26 adult",
-    "slots": [{ "time": "19:30", "days": [12] }]
   }
 ]
