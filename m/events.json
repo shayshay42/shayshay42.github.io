@@ -189,19 +189,6 @@
     ]
   },
   {
-    "id": "swashbuckling",
-    "category": "theatre",
-    "title": "Swashbuckling · De cape et d’épée",
-    "venue": "Centaur Theatre",
-    "address": "453 rue Saint-François-Xavier",
-    "price": "$35 each",
-    "detail": "Two brothers revisit their childhood rivalry. In French, followed by a cast discussion.",
-    "url": "https://centaurtheatre.com/shows/swashbuckling-or-de-cape-et-depee/",
-    "slots": [
-      {"time": "20:00", "end": "21:20", "days": [17]}
-    ]
-  },
-  {
     "id": "vent-du-nord",
     "category": "music",
     "title": "Le Vent du Nord with the OSM",
