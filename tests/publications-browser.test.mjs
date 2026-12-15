@@ -12,7 +12,12 @@ const articles = {
   'latent-space': {status: 'Under review at Nature Computational Science', href: 'https://doi.org/10.64898/2026.03.04.709512'},
   'aistats-submission': {status: 'Under review at AISTATS 2027', date: '2026-10-07'},
   'iclr-submission': {status: 'Withdrawn from ICLR 2027', href: 'https://openreview.net/forum?id=fqiN6Vyw5F', date: '2026-09-18'},
-  'weld-draft': {status: 'Research draft', authors: 'Cedrique Shum-Tim, Shayan Hajhashemi, Amin Emad, Satya Prakash.'},
+  'weld-draft': {
+    status: 'arXiv:2612.08407 · Preprint v1',
+    authors: 'Cedrique Shum-Tim, Shayan Hajhashemi (co-first author), Satya Prakash, Amin Emad.',
+    href: 'https://arxiv.org/abs/2612.08407',
+    date: '2026-12-04',
+  },
   'neutrophil-traps': {status: 'Preprint v1', href: 'https://doi.org/10.64898/2026.10.23.761387', date: '2026-10-28'},
   'ror-myelo': {status: 'Under review at Cancer Discovery', href: 'https://doi.org/10.64898/2026.10.01.755741'},
   'immune-phenotype': {status: 'Preprint v1', href: 'https://doi.org/10.64898/2026.09.17.752366'},
