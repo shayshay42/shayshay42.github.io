@@ -131,7 +131,7 @@ molecular-playground navigation also points to the homepage section.
 `tests/publications-browser.test.mjs` checks the record order, retained metadata,
 same-document navigation, keyboard/reduced-motion behavior, and old URL redirects.
 
-The homepage `#publications` section lists eleven named works: seven main research articles/manuscripts (including the WeLD research draft) and four entries under “Auxiliary publications,” including the retained nanobody manuscript. `assets/publications.bib` includes full author lists for all eleven works and citations for all three presentations.
+The homepage `#publications` section lists six main research articles and manuscripts, including the WeLD preprint, and four auxiliary publications. `assets/publications.bib` includes the full author lists and citations for all three presentations.
 
 On October 14, 2026, the author authorized publishing the titles previously withheld during anonymous review and supplied these updates:
 
@@ -156,7 +156,7 @@ The homepage publication record and both CVs list:
 
 The November 5, 2026 update also adds **Cross-modal control in the Virtual Brain**, Mahta Ramezanian-Panahi, Shayan Hajhashemi, and Irina Rish, to the homepage, presentations list, English CV, and BibTeX. The [official MAIN 2026 abstracts](https://www.main2026.org/abstracts) list it as poster 4D in the October 30, 2026 poster session, with Mahta Ramezanian-Panahi as the listed presenter. The [program](https://www.main2026.org/program) confirms HEC Montréal. This is a conference poster presentation, not a journal paper or an invited oral presentation.
 
-The November 5 CV follow-up preserves the author's hand-edited English source and adds **WeLD: label-free weak-form distillation for PDE inference** immediately after the cross-modal world-model project. WeLD is a research draft; template conference labels do not establish submission or acceptance. The website now also lists the exact WeLD title and four authors from the attachment, labelled Research draft, with a matching BibTeX entry. The attached manuscript PDF and its source files are not website assets.
+The November 5 CVs list WeLD as a project below the cross-modal world-model work. The homepage and BibTeX entry use the December 4 preprint’s title and author order. The manuscript credits Cedrique Shum-Tim and Shayan Hajhashemi equally. [WeLD on arXiv](https://arxiv.org/abs/2612.08407)
 
 The auxiliary publication **Neutrophil Extracellular Trap Deposition Establishes an Immunosuppressive Environment in Non-metastatic Lymph Nodes and Facilitates Heterologous Metastatic Outgrowth** was verified against the [bioRxiv API](https://api.biorxiv.org/details/biorxiv/10.64898/2026.10.23.761387) and [Crossref record](https://api.crossref.org/works/10.64898%2F2026.10.23.761387): version 1, October 28, 2026, nine authors in deposited order. It is listed as a preprint without an inferred journal review status. Scholar was inaccessible during the update; the primary records establish this addition.
 
