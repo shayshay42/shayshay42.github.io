@@ -2,6 +2,9 @@
 .env
 .env.*
 !.env.example
+.dev.vars*
+.wrangler/
+m/server/deck.json
 node_modules/
 .venv/
 __pycache__/

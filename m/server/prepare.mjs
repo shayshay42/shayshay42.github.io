@@ -1,0 +1,30 @@
+// Run with the private directory containing deck.json. Only the files in public/ become web assets.
+import { copyFile, mkdir, readFile, realpath } from 'node:fs/promises';
+import { isAbsolute, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const server = fileURLToPath(new URL('.', import.meta.url));
+const site = resolve(server, '../..');
+if (!process.argv[2]) throw new Error('Provide the private game directory.');
+const privateDir = await realpath(process.argv[2]);
+const pathFromSite = relative(site, privateDir);
+if (!isAbsolute(pathFromSite) && !pathFromSite.startsWith('..')) {
+  throw new Error('Keep the private deck outside the public site.');
+}
+const deck = JSON.parse(await readFile(join(privateDir, 'deck.json'), 'utf8'));
+if (deck.length !== 60 || new Set(deck.map(card => card.id)).size !== deck.length ||
+    deck.some(card => !card.text || !card.topic || card.choices?.length !== 4)) {
+  throw new Error('Expected a deck of 60 cards with four choices each.');
+}
+const build = join(privateDir, 'stage');
+await mkdir(join(build, 'server'), { recursive: true });
+await mkdir(join(build, 'public'), { recursive: true });
+for (const file of ['game.css', 'game.js', 'index.html', 'dm-sans.woff2', 'OFL.txt']) {
+  await copyFile(join(site, 'm/game', file), join(build, 'public', file));
+}
+await copyFile(join(site, 'm/unicorn.webp'), join(build, 'public/unicorn.webp'));
+for (const file of ['worker.js', 'engine.js']) {
+  await copyFile(join(server, file), join(build, 'server', file));
+}
+await copyFile(join(privateDir, 'deck.json'), join(build, 'server/deck.json'));
+await copyFile(join(server, 'wrangler.jsonc'), join(build, 'wrangler.jsonc'));

@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="referrer" content="no-referrer">
+  <title>M</title>
+  <link rel="icon" type="image/webp" href="/unicorn.webp">
+  <link rel="preload" as="font" type="font/woff2" href="/dm-sans.woff2" crossorigin>
+  <link rel="stylesheet" href="/game.css">
+  <script src="/game.js" type="module"></script>
+</head>
+<body>
+  <main id="room">
+    <div id="loading" class="centered" role="status">
+      <img class="small-drawing" src="/unicorn.webp" width="720" height="472" alt="">
+      <p id="loading-label">Opening…</p>
+      <button id="retry" class="plain" hidden>Try again</button>
+    </div>
+
+    <section id="locked" class="centered" hidden>
+      <h1 class="sr">M</h1>
+      <div class="card cover">
+        <span class="monogram" aria-hidden="true">M</span>
+        <img class="drawing" src="/unicorn.webp" width="720" height="472" alt="A hand-drawn unicorn with a little smile.">
+        <span class="monogram" aria-hidden="true">M</span>
+      </div>
+      <form id="unlock-form" class="entry" method="post">
+        <label for="code" class="sr">Shared code</label>
+        <input id="code" type="password" placeholder="Shared code" autocomplete="current-password" autocapitalize="none" spellcheck="false" maxlength="160" required>
+        <button class="primary">Enter</button>
+      </form>
+    </section>
+
+    <section id="claim" class="centered" hidden>
+      <div class="card">
+        <h1 class="prompt">Who’s playing?</h1>
+        <img class="signature" src="/unicorn.webp" width="720" height="472" alt="">
+      </div>
+      <div id="seats" class="entry">
+        <button class="seat" data-seat="S">S</button>
+        <button class="seat" data-seat="M">M</button>
+      </div>
+      <p id="seat-status"></p>
+      <button class="plain" id="open-recover">Recover a seat</button>
+    </section>
+
+    <section id="play" hidden>
+      <h1 class="sr">S and M</h1>
+      <header class="topline">
+        <span id="round"></span>
+        <span id="score" aria-label="Shared score"></span>
+        <button id="menu" class="icon" aria-label="Game menu" aria-haspopup="dialog">•••</button>
+      </header>
+      <div id="current">
+        <div class="card" id="face">
+          <h2 class="question prompt" tabindex="-1"></h2>
+          <img class="signature" src="/unicorn.webp" width="720" height="472" alt="">
+        </div>
+        <div class="card-actions" id="card-actions">
+          <button id="shuffle" class="plain">Shuffle</button>
+          <button id="browse" class="plain" aria-haspopup="dialog">Browse cards</button>
+        </div>
+        <form id="answer-form" method="post">
+          <div id="predictions" hidden>
+            <fieldset id="choice-options"></fieldset>
+            <fieldset id="guess-options"></fieldset>
+          </div>
+          <div id="draft" hidden>
+            <p>This card changed while you were writing.</p>
+            <button class="plain" type="button" id="restore-draft">Restore draft</button>
+          </div>
+          <label for="answer" class="sr">Your answer</label>
+          <textarea id="answer" rows="3" maxlength="1200" required placeholder="Your answer…" autocomplete="off"></textarea>
+          <div class="answer-actions">
+            <span id="privacy-note">Revealed after both answer.</span>
+            <button id="submit" class="primary" disabled>Lock in</button>
+          </div>
+        </form>
+        <div id="waiting" class="message" role="status" hidden>
+          <h2 id="waiting-label"></h2>
+          <p>Your answer is saved. Come back anytime.</p>
+        </div>
+      </div>
+
+      <section id="reveal" hidden>
+        <div id="answers"></div>
+        <button id="next" class="primary"></button>
+      </section>
+
+      <section id="complete" hidden>
+        <div class="card">
+          <h2 class="prompt" tabindex="-1">Ten cards later.</h2>
+          <p id="final-score"></p>
+          <img class="signature" src="/unicorn.webp" width="720" height="472" alt="">
+        </div>
+        <button id="review" class="primary">Revisit our answers</button>
+      </section>
+    </section>
+    <p id="notice" role="alert" hidden></p>
+    <noscript>This game needs JavaScript to connect both players.</noscript>
+  </main>
+
+  <dialog id="recovery-dialog" aria-labelledby="recovery-title">
+    <h2 id="recovery-title">Save your recovery key</h2>
+    <p id="key-help"></p>
+    <label class="sr" for="recovery-key">Your recovery key</label>
+    <textarea id="recovery-key" rows="2" readonly autocomplete="off" spellcheck="false"></textarea>
+    <div class="actions">
+      <button class="plain" id="copy-key" autofocus>Copy key</button>
+      <button class="primary" id="continue">Continue</button>
+    </div>
+  </dialog>
+
+  <dialog id="recover-dialog" aria-labelledby="recover-title">
+    <header>
+      <h2 id="recover-title">Recover a seat</h2>
+      <button class="icon close" aria-label="Close">×</button>
+    </header>
+    <form id="recover-form" method="post">
+      <label for="restore-seat">Your initial</label>
+      <select id="restore-seat"><option>S</option><option>M</option></select>
+      <label for="restore-key">Recovery key</label>
+      <input id="restore-key" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="180" required>
+      <p>Move your seat to this browser. Your old session will end.</p>
+      <button class="primary">Recover</button>
+    </form>
+  </dialog>
+
+  <dialog id="bank-dialog" class="sheet" aria-labelledby="bank-title">
+    <header>
+      <h2 id="bank-title">Browse cards</h2>
+      <button class="icon close" aria-label="Close">×</button>
+    </header>
+    <label class="sr" for="search">Search cards</label>
+    <input type="search" id="search" placeholder="Search questions" autocomplete="off">
+    <div class="filters" id="topics" role="group" aria-label="Topics"></div>
+    <div class="scroll" id="cards"></div>
+  </dialog>
+
+  <dialog id="swap-dialog" aria-labelledby="swap-title">
+    <h2 id="swap-title">Replace this card?</h2>
+    <p>Both of you will get a new question. Any answers on this card will be discarded without being shown.</p>
+    <div class="actions">
+      <button class="plain close">Cancel</button>
+      <button class="primary" id="replace">Replace card</button>
+    </div>
+  </dialog>
+
+  <dialog id="menu-dialog" aria-labelledby="menu-title">
+    <header>
+      <h2 id="menu-title"></h2>
+      <button class="icon close" aria-label="Close">×</button>
+    </header>
+    <div class="menu-items">
+      <button class="plain" id="history">Our answers</button>
+      <button class="plain" id="new-key">New recovery key</button>
+      <button class="plain" id="logout">Lock game</button>
+      <button class="plain danger" id="delete-game">Delete game</button>
+    </div>
+    <p class="credit">Includes questions adapted from <a href="https://github.com/jackships/conversation-topics" target="_blank" rel="noreferrer">conversation-topics</a> by Jack Ships (© 2026), <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>.</p>
+  </dialog>
+
+  <dialog id="key-dialog" aria-labelledby="key-title">
+    <h2 id="key-title">Create a new recovery key?</h2>
+    <p>Your previous key will stop working.</p>
+    <div class="actions">
+      <button class="plain close" autofocus>Cancel</button>
+      <button class="primary" id="confirm-key">Create key</button>
+    </div>
+  </dialog>
+
+  <dialog id="history-dialog" class="sheet" aria-labelledby="history-title">
+    <header>
+      <h2 id="history-title">Our answers</h2>
+      <button class="icon close" aria-label="Close">×</button>
+    </header>
+    <div id="past" class="scroll"></div>
+  </dialog>
+
+  <dialog id="delete-dialog" aria-labelledby="delete-title">
+    <h2 id="delete-title">Delete the game for both of you?</h2>
+    <p>All answers and progress will be erased for S and M. This can’t be undone.</p>
+    <div class="actions">
+      <button class="plain close" autofocus>Cancel</button>
+      <button class="primary" id="confirm-delete">Delete game</button>
+    </div>
+  </dialog>
+</body>
+</html>

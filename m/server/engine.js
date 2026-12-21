@@ -1,0 +1,183 @@
+const totalRounds = 10;
+const bonusRounds = new Set([3, 6, 9]);
+const depth = { 'Little things': 1, 'Growing up': 1, Stories: 2, 'Getting closer': 3, Us: 3 };
+
+function fail(status, message) {
+  throw Object.assign(new Error(message), { status });
+}
+
+function randomIndex(length) {
+  const value = crypto.getRandomValues(new Uint32Array(1))[0];
+  return Math.floor(value / 2 ** 32 * length);
+}
+
+function shuffled(ids) {
+  for (let i = ids.length - 1; i > 0; i--) {
+    const j = randomIndex(i + 1);
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+  }
+  return ids;
+}
+
+function deal(id) {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const token = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+  return { id, token, answers: {} };
+}
+
+export function newGame(deck) {
+  const ids = deck.map(card => card.id);
+  if (ids.length < totalRounds || new Set(ids).size !== ids.length) {
+    fail(500, 'The deck is unavailable.');
+  }
+  // The first ten prompts are curated. Shuffle within chapters and keep the closing question last.
+  const order = [
+    ...shuffled(ids.slice(0, 3)),
+    ...shuffled(ids.slice(3, 6)),
+    ...shuffled(ids.slice(6, 9)),
+    ids[9]
+  ];
+  return {
+    order,
+    firstPicker: randomIndex(2) ? 'S' : 'M',
+    position: { S: 0, M: 0 },
+    rounds: [deal(order[0])],
+    skipped: []
+  };
+}
+
+function current(game, seat) {
+  if (seat !== 'S' && seat !== 'M') fail(403, 'Choose a seat first.');
+  const position = game.position[seat];
+  const number = Math.min(position + 1, totalRounds);
+  const round = game.rounds[number - 1];
+  const revealed = Boolean(round.answers.S && round.answers.M);
+  const turn = !revealed && (seat === game.firstPicker) === (number % 2 === 1);
+  return { round, number, turn, revealed, finished: position === totalRounds };
+}
+
+function cardFor(deck, id, number) {
+  const card = deck.find(item => item.id === id);
+  if (!card) fail(500, 'This card is unavailable.');
+  return {
+    id, topic: card.topic, text: card.text,
+    choices: bonusRounds.has(number) ? card.choices : null
+  };
+}
+
+function pointsFor(number, answers) {
+  if (!bonusRounds.has(number)) return 0;
+  const { S, M } = answers;
+  return Number(S.guess === M.choice) + Number(M.guess === S.choice);
+}
+
+export function project(game, seat, deck) {
+  const { round, number, turn, revealed, finished } = current(game, seat);
+  // A faster player can start the next card while the other still has this reveal to read.
+  // Only completed rounds through this seat's cursor belong in the response.
+  const history = game.rounds.slice(0, revealed ? number : number - 1).map((entry, index) => ({
+    round: index + 1,
+    card: cardFor(deck, entry.id, index + 1),
+    answers: entry.answers,
+    points: pointsFor(index + 1, entry.answers)
+  }));
+  return {
+    round: number,
+    card: cardFor(deck, round.id, number),
+    token: round.token,
+    turn,
+    bonus: bonusRounds.has(number),
+    score: history.reduce((sum, entry) => sum + entry.points, 0),
+    submitted: Boolean(round.answers[seat]),
+    partnerSubmitted: Boolean(round.answers[seat === 'S' ? 'M' : 'S']),
+    revealed,
+    history,
+    finished
+  };
+}
+
+function unseen(game, deck) {
+  const used = new Set([...game.skipped, ...game.rounds.map(round => round.id)]);
+  return deck.filter(card => !used.has(card.id));
+}
+
+function replacements(game, deck) {
+  const available = unseen(game, deck);
+  // Always leave enough unseen cards to finish the game, even after many shuffles.
+  return available.length > totalRounds - game.rounds.length ? available : [];
+}
+
+export function bank(game, seat, deck) {
+  if (current(game, seat).revealed) return [];
+  return replacements(game, deck).map(({ id, topic, text }) => ({ id, topic, text }));
+}
+
+function drawSpare(game, candidates) {
+  const reserved = game.order.slice(game.rounds.length);
+  const extras = candidates.filter(card => !reserved.includes(card.id));
+  const pool = extras.length ? extras : candidates;
+  if (!pool.length) fail(409, 'No more replacement cards are available.');
+  return pool[randomIndex(pool.length)].id;
+}
+
+function advance(game, seat, number, deck) {
+  // Whichever player moves on first creates the next round for both.
+  if (number < totalRounds && game.rounds.length === number) {
+    const available = unseen(game, deck);
+    const planned = game.order[number];
+    const id = available.some(card => card.id === planned) ? planned : drawSpare(game, available);
+    game.rounds.push(deal(id));
+  }
+  game.position[seat]++;
+}
+
+function validChoice(value) {
+  return Number.isInteger(value) && value >= 0 && value < 4;
+}
+
+function answerFor(number, action) {
+  const text = typeof action.text === 'string' ? action.text.trim() : '';
+  if (!text || text.length > 1200) fail(400, 'Write an answer of 1 to 1,200 characters.');
+  const { choice = null, guess = null } = action;
+  if (bonusRounds.has(number)) {
+    if (!validChoice(choice) || !validChoice(guess)) fail(400, 'Choose your answer and make a guess.');
+  } else if (choice !== null || guess !== null) {
+    fail(400, 'This card takes a written answer only.');
+  }
+  return { text, choice, guess };
+}
+
+export function act(game, seat, action, deck) {
+  const { round, number, turn, revealed, finished } = current(game, seat);
+  if (!action || typeof action.type !== 'string') fail(400, 'Choose an action.');
+  if (finished || action.token !== round.token) fail(409, 'This card has changed. Refresh to continue.');
+  if (action.type === 'next') {
+    if (!revealed) fail(409, 'Both answers are needed to continue.');
+    advance(game, seat, number, deck);
+    return;
+  }
+  if (revealed) fail(409, 'This card has already been revealed.');
+  if (action.type === 'answer') {
+    if (round.answers[seat]) fail(409, 'Your answer has already been submitted.');
+    round.answers[seat] = answerFor(number, action);
+    return;
+  }
+  if (action.type !== 'choose' && action.type !== 'shuffle') fail(400, 'Unknown action.');
+  if (action.type === 'choose' && !turn) fail(403, 'It’s the other player’s turn to choose.');
+  if ((round.answers.S || round.answers.M) && action.confirm !== true) {
+    fail(409, 'Confirm to discard the sealed answer and replace this card.');
+  }
+  const available = replacements(game, deck);
+  let id;
+  if (action.type === 'choose') {
+    if (!available.some(card => card.id === action.cardId)) fail(409, 'That card is unavailable.');
+    id = action.cardId;
+  } else {
+    const topic = cardFor(deck, round.id, number).topic;
+    const gentler = available.filter(card => depth[card.topic] <= depth[topic]);
+    id = drawSpare(game, gentler.length ? gentler : available);
+  }
+  const replacement = deal(id);
+  game.skipped.push(round.id);
+  game.rounds[number - 1] = replacement;
+}

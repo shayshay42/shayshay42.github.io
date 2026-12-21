@@ -1,0 +1,463 @@
+const byId = id => document.getElementById(id);
+const answer = byId('answer');
+const answerForm = byId('answer-form');
+const bank = byId('bank-dialog');
+const search = byId('search');
+const topics = ['All', 'Little things', 'Growing up', 'Stories', 'Getting closer', 'Us'];
+let state;
+let busy = false;
+let polling = false;
+let revision = 0;
+let bankCards = [];
+let topic = 'All';
+let pendingSwap;
+let previousDraft = '';
+let disconnected = false;
+let pageActive = true;
+
+function node(tag, text, style) {
+  const item = document.createElement(tag);
+  if (style) item.className = style;
+  if (text) item.textContent = text;
+  return item;
+}
+
+function clearNotice() {
+  byId('notice').hidden = true;
+  document.querySelectorAll('.dialog-error').forEach(item => item.remove());
+}
+
+function notify(message) {
+  clearNotice();
+  const modal = document.querySelector('dialog[open]');
+  if (modal) {
+    const error = node('p', message, 'dialog-error');
+    error.setAttribute('role', 'alert');
+    modal.append(error);
+  } else {
+    byId('notice').textContent = message;
+    byId('notice').hidden = false;
+  }
+}
+
+function showDialog(id) {
+  clearNotice();
+  const dialog = byId(id);
+  document.querySelectorAll('dialog[open]').forEach(open => open.close());
+  dialog.showModal();
+}
+
+async function request(path, data) {
+  const options = { cache: 'no-store', signal: AbortSignal.timeout(15000) };
+  if (data) {
+    options.method = 'POST';
+    options.headers = { 'Content-Type': 'application/json' };
+    options.body = JSON.stringify(data);
+  }
+  const response = await fetch('/api/' + path, options);
+  const result = await response.json();
+  if (!response.ok) {
+    const error = new Error(result.error || 'Couldn’t finish that. Please try again.');
+    error.status = response.status;
+    throw error;
+  }
+  return result;
+}
+
+function resetForm() {
+  answerForm.reset();
+  previousDraft = '';
+  byId('draft').hidden = true;
+  byId('choice-options').replaceChildren();
+  byId('guess-options').replaceChildren();
+  byId('submit').disabled = true;
+}
+
+function clearPrivateView() {
+  document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
+  resetForm();
+  bankCards = [];
+  pendingSwap = undefined;
+  search.value = '';
+  byId('recovery-key').value = '';
+  byId('recover-form').reset();
+  for (const id of ['answers', 'cards', 'past', 'score', 'round', 'menu-title', 'final-score']) {
+    byId(id).replaceChildren();
+  }
+  document.querySelector('.question').textContent = '';
+}
+
+function claimView() {
+  const available = state.available || [];
+  for (const button of byId('seats').children) {
+    button.disabled = !available.includes(button.dataset.seat);
+  }
+  byId('seat-status').textContent = available.length === 2
+    ? 'Choose your initial on this device.'
+    : available.length ? 'The other seat is already taken.' : 'Both seats are taken. Use your key to return.';
+  byId('open-recover').hidden = available.length === 2;
+}
+
+function choices(field, heading, values) {
+  const options = node('div', '', 'options');
+  values.forEach((value, index) => {
+    const label = node('label', '', 'option');
+    const radio = node('input', '', 'sr');
+    radio.type = 'radio';
+    radio.required = true;
+    radio.name = field;
+    radio.value = index;
+    label.append(radio, value);
+    options.append(label);
+  });
+  byId(field + '-options').replaceChildren(node('legend', heading), options);
+}
+
+function updateSubmit() {
+  const valid = answer.value.trim() && (!state.game.bonus ||
+    (answerForm.elements.choice.value && answerForm.elements.guess.value));
+  byId('submit').disabled = busy || !valid;
+}
+
+function answersFor(entry) {
+  const fragment = document.createDocumentFragment();
+  for (const seat of [state.seat, state.seat === 'S' ? 'M' : 'S']) {
+    const reply = entry.answers[seat];
+    const section = node('section', '', 'response');
+    section.append(node('h3', seat === state.seat ? 'You' : seat), node('p', reply.text, 'answer-text'));
+    if (Number.isInteger(reply.choice) && entry.card.choices) {
+      const values = entry.card.choices;
+      const other = seat === 'S' ? 'M' : 'S';
+      const hit = reply.guess === entry.answers[other].choice;
+      const note = 'Chose “' + values[reply.choice] + '” · Guessed “' + values[reply.guess] + '”';
+      section.append(node('p', note + (hit ? ' · +1' : ''), 'choice-line'));
+    }
+    fragment.append(section);
+  }
+  if (Number.isInteger(entry.answers.S.choice)) {
+    fragment.append(node('p', entry.points + ' of 2 guesses right', 'round-points'));
+  }
+  return fragment;
+}
+
+function animate(item, name) {
+  item.classList.remove(name);
+  requestAnimationFrame(() => item.classList.add(name));
+}
+
+function playView(lastGame) {
+  const { seat, game } = state;
+  const other = seat === 'S' ? 'M' : 'S';
+  const fresh = !lastGame || game.token !== lastGame.token;
+  const revealed = game.revealed && !game.finished;
+  const current = !game.revealed && !game.finished;
+  byId('menu-title').textContent = 'Playing as ' + seat;
+  byId('history').disabled = !game.history.length;
+  byId('round').textContent = 'Card ' + game.round + ' / 10';
+  byId('score').textContent = game.score + ' / 6 points';
+  byId('current').hidden = !current;
+  byId('complete').hidden = !game.finished;
+  byId('reveal').hidden = !revealed;
+  if (fresh || !current) {
+    bank.close();
+    byId('swap-dialog').close();
+    pendingSwap = undefined;
+    const draft = lastGame?.round === game.round && current && !game.submitted ? answer.value : '';
+    resetForm();
+    if (draft.trim()) {
+      previousDraft = draft;
+      byId('draft').hidden = false;
+    }
+  }
+  if (game.finished) {
+    byId('final-score').textContent = 'Together you guessed ' + game.score + ' out of 6.';
+    return;
+  }
+  if (revealed) {
+    const entry = game.history.find(item => item.round === game.round);
+    const prompt = node('h2', entry.card.text, 'prompt');
+    prompt.tabIndex = -1;
+    byId('answers').replaceChildren(prompt, answersFor(entry));
+    byId('next').textContent = game.round === 10 ? 'Finish' : 'Next card';
+    if (!lastGame?.revealed) animate(byId('reveal'), 'flip');
+    return;
+  }
+  byId('answers').replaceChildren();
+  byId('browse').hidden = !game.turn;
+  byId('waiting').hidden = !game.submitted;
+  byId('waiting-label').textContent = 'Waiting for ' + other;
+  answerForm.hidden = game.submitted;
+  if (game.submitted) resetForm();
+  if (fresh) {
+    const prompt = document.querySelector('.question');
+    prompt.textContent = game.card.text;
+    animate(byId('face'), 'deal');
+    byId('predictions').hidden = !game.bonus;
+    if (game.bonus && !game.submitted) {
+      choices('choice', 'Your pick', game.card.choices);
+      choices('guess', 'Guess ' + other + '’s pick', game.card.choices);
+    }
+  }
+  byId('privacy-note').textContent = game.partnerSubmitted ? other + ' has answered.' : 'Revealed after both answer.';
+  if (!game.submitted) updateSubmit();
+}
+
+function display(next) {
+  const old = state;
+  const changedSeat = old?.phase !== next.phase || old?.seat !== next.seat;
+  if (changedSeat) {
+    clearPrivateView();
+    clearNotice();
+  }
+  state = next;
+  for (const id of ['loading', 'locked', 'claim', 'play']) byId(id).hidden = id !== next.phase;
+  if (next.phase === 'claim') claimView();
+  if (next.phase === 'play') {
+    playView(changedSeat ? null : old.game);
+    if (next.recovery) {
+      byId('key-help').textContent = 'Use this key with the shared code to return as ' + next.seat + ' on a new device. It’s shown only once.';
+      byId('recovery-key').value = next.recovery;
+      byId('copy-key').textContent = 'Copy key';
+      showDialog('recovery-dialog');
+    }
+  }
+}
+
+function conceal() {
+  // Invalidate any read begun before this document was backgrounded or cached.
+  revision++;
+  document.body.classList.add('checking');
+}
+
+async function refresh() {
+  if (document.hidden || !pageActive || busy || polling) return;
+  polling = true;
+  const marker = revision;
+  try {
+    const next = await request('state');
+    // A response started before a local action cannot overwrite its result.
+    if (marker !== revision || document.hidden || !pageActive) return;
+    if (disconnected) clearNotice();
+    disconnected = false;
+    if (JSON.stringify(next) !== JSON.stringify(state)) display(next);
+    document.body.classList.remove('checking');
+  } catch (error) {
+    if (marker !== revision) return;
+    if (error.status === 401) {
+      display({ phase: 'locked' });
+      document.body.classList.remove('checking');
+    } else if (!state) {
+      document.body.classList.remove('checking');
+      byId('loading-label').textContent = 'Couldn’t reach the game.';
+      byId('retry').hidden = false;
+    } else {
+      disconnected = true;
+      notify('Reconnecting…');
+    }
+  } finally {
+    polling = false;
+    if (marker !== revision && document.body.classList.contains('checking')) refresh();
+  }
+}
+
+async function submit(path, data) {
+  if (busy) return;
+  busy = true;
+  revision++;
+  clearNotice();
+  byId('room').setAttribute('aria-busy', 'true');
+  byId('submit').disabled = true;
+  let recheck = false;
+  try {
+    const next = await request(path, data);
+    // A successful replacement we chose discards our draft. Only a remote swap offers recovery.
+    if (path === 'play' && (data.type === 'shuffle' || data.type === 'choose')) answer.value = '';
+    display(next);
+    if (path === 'play') {
+      const current = next.game;
+      if (current.finished || current.revealed || data.type !== 'answer') {
+        window.scrollTo(0, 0);
+        document.querySelector('#play > :not([hidden]) .prompt')?.focus({ preventScroll: true });
+      }
+    }
+  } catch (error) {
+    if (error.status === 401 && path !== 'unlock' && path !== 'recover') display({ phase: 'locked' });
+    notify(error.status ? error.message : 'Couldn’t confirm that. Check your connection and try again.');
+    recheck = error.status === 409 || !error.status;
+  } finally {
+    busy = false;
+    byId('room').removeAttribute('aria-busy');
+    if (state?.phase === 'play' && !answerForm.hidden && !state.game.revealed && !state.game.finished) updateSubmit();
+    if (recheck || document.body.classList.contains('checking')) refresh();
+  }
+}
+
+function replaceCard(data) {
+  if (busy) return;
+  bank.close();
+  const game = state.game;
+  const action = { ...data, token: game.token };
+  if (game.submitted || game.partnerSubmitted || answer.value.trim() || answerForm.querySelector('input:checked')) {
+    pendingSwap = action;
+    showDialog('swap-dialog');
+  } else {
+    submit('play', action);
+  }
+}
+
+function renderBank() {
+  const query = search.value.toLocaleLowerCase().trim();
+  const results = bankCards.filter(card =>
+    (topic === 'All' || card.topic === topic) && card.text.toLocaleLowerCase().includes(query)
+  );
+  const buttons = results.map(card => {
+    const button = node('button', '', 'bank-card');
+    button.type = 'button';
+    button.append(node('span', card.topic, 'bank-topic'), card.text);
+    button.addEventListener('click', () => replaceCard({ type: 'choose', cardId: card.id }));
+    return button;
+  });
+  if (!buttons.length) buttons.push(node('p', 'No cards here. Try another topic or search.', 'empty'));
+  byId('cards').replaceChildren(...buttons);
+  byId('cards').scrollTop = 0;
+}
+
+async function openBank() {
+  if (busy || !state.game.turn) return;
+  const token = state.game.token;
+  topic = 'All';
+  search.value = '';
+  byId('topics').replaceChildren();
+  byId('cards').replaceChildren(node('p', 'Loading questions…', 'empty'));
+  showDialog('bank-dialog');
+  try {
+    const { cards } = await request('bank');
+    if (!bank.open || token !== state.game?.token) return;
+    bankCards = cards;
+    for (const name of topics) {
+      const button = node('button', name);
+      button.type = 'button';
+      button.setAttribute('aria-pressed', name === topic);
+      button.addEventListener('click', () => {
+        topic = name;
+        for (const item of byId('topics').children) item.setAttribute('aria-pressed', item === button);
+        renderBank();
+      });
+      byId('topics').append(button);
+    }
+    renderBank();
+  } catch (error) {
+    if (!bank.open) return;
+    bank.close();
+    notify(error.status ? error.message : 'Couldn’t load the cards. Try again.');
+    refresh();
+  }
+}
+
+function openHistory() {
+  const cards = state.game.history.map(entry => {
+    const item = node('details');
+    item.append(node('summary', entry.card.text), answersFor(entry));
+    return item;
+  });
+  byId('past').replaceChildren(...cards);
+  showDialog('history-dialog');
+  byId('past').scrollTop = 0;
+}
+
+for (const close of document.querySelectorAll('.close')) {
+  close.addEventListener('click', () => close.closest('dialog').close());
+}
+byId('unlock-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const code = byId('code').value.trim();
+  byId('code').value = '';
+  if (code) submit('unlock', { code });
+  else byId('code').focus();
+});
+for (const button of byId('seats').children) {
+  button.addEventListener('click', () => submit('claim', { seat: button.dataset.seat }));
+}
+byId('open-recover').addEventListener('click', () => {
+  for (const option of byId('restore-seat').options) option.disabled = state.available.includes(option.value);
+  byId('restore-seat').value = state.available.includes('S') ? 'M' : 'S';
+  showDialog('recover-dialog');
+});
+byId('recover-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const key = byId('restore-key').value.trim();
+  if (key) submit('recover', { seat: byId('restore-seat').value, key });
+});
+byId('recover-dialog').addEventListener('close', () => byId('recover-form').reset());
+byId('recovery-dialog').addEventListener('cancel', event => event.preventDefault());
+byId('continue').addEventListener('click', () => {
+  byId('recovery-key').value = '';
+  delete state.recovery;
+  byId('recovery-dialog').close();
+});
+byId('copy-key').addEventListener('click', async () => {
+  const key = byId('recovery-key');
+  try {
+    await navigator.clipboard.writeText(key.value);
+    byId('copy-key').textContent = 'Copied';
+  } catch {
+    key.focus();
+    key.select();
+    notify('Copy the selected key to keep it.');
+  }
+});
+answerForm.addEventListener('input', updateSubmit);
+answerForm.addEventListener('submit', event => {
+  event.preventDefault();
+  const text = answer.value.trim();
+  if (!text) return;
+  const data = { type: 'answer', token: state.game.token, text };
+  if (state.game.bonus) {
+    data.choice = Number(answerForm.elements.choice.value);
+    data.guess = Number(answerForm.elements.guess.value);
+  }
+  submit('play', data);
+});
+byId('restore-draft').addEventListener('click', () => {
+  answer.value = previousDraft;
+  previousDraft = '';
+  byId('draft').hidden = true;
+  updateSubmit();
+  answer.focus();
+});
+byId('shuffle').addEventListener('click', () => replaceCard({ type: 'shuffle' }));
+byId('browse').addEventListener('click', openBank);
+search.addEventListener('input', renderBank);
+byId('replace').addEventListener('click', () => {
+  byId('swap-dialog').close();
+  if (pendingSwap) submit('play', { ...pendingSwap, confirm: true });
+  pendingSwap = undefined;
+});
+byId('next').addEventListener('click', () => submit('play', { type: 'next', token: state.game.token }));
+byId('menu').addEventListener('click', () => showDialog('menu-dialog'));
+byId('history').addEventListener('click', openHistory);
+byId('review').addEventListener('click', openHistory);
+byId('new-key').addEventListener('click', () => showDialog('key-dialog'));
+byId('confirm-key').addEventListener('click', () => submit('key', {}));
+byId('logout').addEventListener('click', () => submit('logout', {}));
+byId('delete-game').addEventListener('click', () => showDialog('delete-dialog'));
+byId('confirm-delete').addEventListener('click', () => submit('delete', { confirm: true }));
+byId('retry').addEventListener('click', refresh);
+window.addEventListener('pagehide', () => {
+  pageActive = false;
+  conceal();
+});
+window.addEventListener('pageshow', event => {
+  pageActive = true;
+  if (event.persisted) conceal();
+  refresh();
+});
+window.addEventListener('online', refresh);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) conceal();
+  else refresh();
+});
+setInterval(() => {
+  if (state?.phase === 'play' || state?.phase === 'claim' || document.body.classList.contains('checking')) refresh();
+}, 4000);
+refresh();
