@@ -143,7 +143,7 @@ export class PairRoom extends DurableObject {
     }
     if (route === 'bank') {
       if (!project(game, seat, deck).turn) fail(403, 'Browse on your next turn.');
-      return { data: { cards: bank(game, seat, deck) } };
+      return { data: { cards: bank(game, seat, deck, body.fullBank) } };
     }
     if (route === 'play') {
       act(game, seat, body, deck);
@@ -195,7 +195,9 @@ async function api(request, env, url) {
   if (request.method === 'POST' && request.headers.get('Origin') !== url.origin) {
     fail(403, 'Use this game’s own page.');
   }
-  const body = request.method === 'POST' ? await readBody(request) : {};
+  const body = request.method === 'POST' ? await readBody(request) : {
+    fullBank: request.headers.get('X-M-Bank') === '2'
+  };
   const client = hash(request.headers.get('CF-Connecting-IP') || 'local');
   const room = env.ROOM.getByName('pair');
   const result = await room.handle(route, body, readCookie(request, 'device'), readCookie(request, 'session'), client);

@@ -103,6 +103,48 @@ test('only one player sees candidates, and no swap can erase a locked answer', (
   assert.notEqual(project(game, 'S', deck).card.id, futureId);
 });
 
+test('a larger bank preserves the current game and limits shuffles to fresh matches', () => {
+  const game = newGame(deck, 'S');
+  const before = project(game, 'S', deck);
+  const expanded = [
+    ...deck.map((card, i) => ({ ...card, source: i < 10 ? 'pdf' : card.source })),
+    ...deck.slice(0, 10).map(card => ({ ...card, id: 'new-' + card.id, source: 'hinge' }))
+  ];
+  assert.deepEqual(project(game, 'S', expanded), before);
+  assert.deepEqual(bank(game, 'M', expanded, true), []);
+  const full = bank(game, 'S', expanded, true);
+  assert.equal(full.length, 70);
+  assert.equal(full.filter(card => card.source === 'pdf').length, 10);
+  assert.equal(full.filter(card => card.source === 'hinge').length, 10);
+  assert.equal(full.find(card => card.status === 'current').id, before.card.id);
+  const play = (type, fields = {}) => act(game, 'S', {
+    type, token: project(game, 'S', expanded).token, ...fields
+  }, expanded);
+  const ids = ['new-c01', 'new-c02'];
+  play('shuffle', { ids });
+  const first = project(game, 'S', expanded).card.id;
+  assert.ok(ids.includes(first));
+  play('shuffle', { ids });
+  const second = project(game, 'S', expanded).card.id;
+  assert.ok(ids.includes(second) && first !== second);
+  assert.throws(() => play('shuffle', { ids }), { status: 409 });
+  assert.throws(() => play('shuffle', { ids: [] }), { status: 400 });
+  assert.equal(project(game, 'S', expanded).card.id, second);
+  // Explicit selection can recover a skipped card. Random draws still exclude it.
+  play('choose', { cardId: first });
+  assert.equal(project(game, 'S', expanded).card.id, first);
+  play('answer', { text: 'A' });
+  assert.deepEqual(bank(game, 'S', expanded, true), []);
+  act(game, 'M', { type: 'answer', token: project(game, 'M', expanded).token, text: 'B' }, expanded);
+  act(game, 'M', { type: 'next', token: project(game, 'M', expanded).token }, expanded);
+  const next = bank(game, 'M', expanded, true);
+  assert.equal(next.find(card => card.id === first).status, 'played');
+  assert.equal(next.find(card => card.id === second).status, 'available');
+  assert.throws(() => act(game, 'M', {
+    type: 'choose', token: project(game, 'M', expanded).token, cardId: first
+  }, expanded), { status: 409 });
+});
+
 test('the person who locked a legacy card keeps that turn even if the other had the bank', () => {
   const game = newGame(deck, 'M');
   delete game.turnBased;

@@ -12,9 +12,13 @@ if (!isAbsolute(pathFromSite) && !pathFromSite.startsWith('..')) {
   throw new Error('Keep the private deck outside the public site.');
 }
 const deck = JSON.parse(await readFile(join(privateDir, 'deck.json'), 'utf8'));
-if (deck.length !== 60 || new Set(deck.map(card => card.id)).size !== deck.length ||
-    deck.some(card => !card.text || !card.topic || card.choices?.length !== 4)) {
-  throw new Error('Expected a deck of 60 cards with four choices each.');
+if (!Array.isArray(deck) || deck.length < 60 ||
+    new Set(deck.map(card => card.id)).size !== deck.length ||
+    new Set(deck.map(card => card.text)).size !== deck.length ||
+    deck.some(card => !card.id || !card.text || !card.topic || !card.source ||
+      !Array.isArray(card.choices) || card.choices.length !== 4 || new Set(card.choices).size !== 4 ||
+      card.choices.some(option => typeof option !== 'string' || !option.trim()))) {
+  throw new Error('Expected a complete deck of distinct cards with four prediction choices each.');
 }
 const build = join(privateDir, 'stage');
 await mkdir(join(build, 'server'), { recursive: true });

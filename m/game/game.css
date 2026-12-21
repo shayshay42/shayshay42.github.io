@@ -84,8 +84,8 @@ button, input, textarea, select, summary, a { -webkit-tap-highlight-color: trans
 button:active:enabled { transform: translateY(1px); }
 @media (hover: hover) {
   .plain:enabled:hover, .icon:hover { color: var(--red); }
-  .primary:enabled:hover { background: #a31522; }
-  .seat:enabled:hover, .option:hover, .bank-card:hover { border-color: var(--red); }
+  .primary:enabled:hover, .shuffle-button:enabled:hover { background: #a31522; }
+  .seat:enabled:hover, .option:hover, .bank-card:enabled:hover, #browse:hover { border-color: var(--red); }
 }
 
 #room {
@@ -154,8 +154,10 @@ button:active:enabled { transform: translateY(1px); }
 #round { color: var(--ink); font-weight: 600; }
 #score { margin-left: auto; }
 #menu { margin-right: -10px; color: var(--ink); letter-spacing: 2px; font-size: 13px; }
-.card-actions { display: flex; justify-content: center; gap: 26px; padding: 4px 0 12px; }
-.card-actions .plain { font-size: 14px; }
+.card-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0 18px; }
+.card-actions button, #bank-shuffle { min-height: 48px; border-radius: 12px; font-size: 15px; font-weight: 600; }
+.shuffle-button { gap: 8px; color: white; background: var(--red); }
+#browse { border: 1px solid #d1cdca; }
 #card-actions[hidden] + #answer-form { margin-top: 22px; }
 #answer { resize: vertical; min-height: 100px; max-height: 44svh; }
 .answer-actions { margin-top: 14px; }
@@ -223,6 +225,27 @@ dialog p.credit { margin-top: 10px; font-size: 12px; color: var(--soft); }
 .credit a { color: inherit; text-underline-offset: 2px; }
 .sheet[open] { display: flex; flex-direction: column; }
 .sheet { width: min(100% - 32px, 514px); height: min(78dvh, 700px); padding-bottom: 0; }
+.sheet header { flex-shrink: 0; }
+#sources {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr 1fr;
+  flex-shrink: 0;
+  padding: 3px;
+  border-radius: 13px;
+  background: var(--paper);
+}
+#sources button { border-radius: 10px; color: var(--soft); font-size: 14px; }
+#sources button[aria-selected="true"] {
+  color: var(--red);
+  background: white;
+  box-shadow: 0 1px 3px #3529261a;
+  font-weight: 700;
+}
+#sources button:focus-visible { outline-offset: -2px; }
+#bank-panel { min-height: 0; display: flex; flex-direction: column; }
+.bank-tools { display: flex; align-items: stretch; gap: 8px; flex-shrink: 0; margin-top: 14px; }
+#search { flex: 1; }
+#bank-shuffle { padding: 8px 16px; }
 .scroll { overflow-y: auto; overscroll-behavior-y: contain; padding: 4px 0 24px; scrollbar-width: thin; }
 .filters { display: flex; gap: 6px; overflow-x: auto; padding: 6px 1px; flex-shrink: 0; scrollbar-width: thin; }
 .filters button { font-size: 13px; flex: none; min-height: 42px; padding: 0 10px; color: var(--soft); }
@@ -241,6 +264,8 @@ dialog p.credit { margin-top: 10px; font-size: 12px; color: var(--soft); }
 }
 .bank-card + .bank-card { margin-top: 8px; }
 .bank-topic { display: block; color: var(--red); font-size: 12px; margin-bottom: 5px; }
+button.bank-card:disabled { opacity: 1; color: var(--soft); background: white; border-style: dashed; }
+.bank-card:disabled .bank-topic { color: var(--soft); font-weight: 600; }
 .empty { text-align: center; padding: 28px 0; }
 details { border-top: 1px solid var(--rule); }
 details summary { cursor: pointer; padding: 15px 2px; font-weight: 600; }
@@ -256,6 +281,8 @@ details .round-points { margin-bottom: 14px; }
   .prompt { font-size: 17px; }
   dialog { padding-inline: 18px; }
   #recovery-key { padding-inline: 9px; }
+  #bank-shuffle { padding-inline: 12px; }
+  #sources button { font-size: 13px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .deal { animation: deal .3s ease-out; }

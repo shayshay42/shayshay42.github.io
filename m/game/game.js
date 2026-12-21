@@ -3,13 +3,15 @@ const answer = byId('answer');
 const answerForm = byId('answer-form');
 const bank = byId('bank-dialog');
 const search = byId('search');
-const topics = ['All', 'Little things', 'Growing up', 'Stories', 'Getting closer', 'Us'];
+const sourceTabs = [...byId('sources').querySelectorAll('[role="tab"]')];
+const topics = ['All topics', 'Little things', 'Growing up', 'Stories', 'Getting closer', 'Us'];
 let state;
 let busy = false;
 let polling = false;
 let revision = 0;
 let bankCards = [];
-let topic = 'All';
+let source = 'all';
+let topic = topics[0];
 let pendingSwap;
 let previousDraft = '';
 let disconnected = false;
@@ -48,7 +50,11 @@ function showDialog(id) {
 }
 
 async function request(path, data) {
-  const options = { cache: 'no-store', signal: AbortSignal.timeout(15000), headers: { 'X-M-Turns': '1' } };
+  const options = {
+    cache: 'no-store',
+    signal: AbortSignal.timeout(15000),
+    headers: { 'X-M-Turns': '1', 'X-M-Bank': '2' }
+  };
   if (data) {
     options.method = 'POST';
     options.headers['Content-Type'] = 'application/json';
@@ -309,46 +315,103 @@ async function submit(path, data) {
 
 function replaceCard(data) {
   if (busy || !state.game?.turn) return;
-  bank.close();
   const game = state.game;
   const action = { ...data, token: game.token };
   if (answer.value.trim() || answerForm.querySelector('input:checked')) {
     pendingSwap = action;
     showDialog('swap-dialog');
   } else {
+    // Keep the filters available if the server can't swap the card.
     submit('play', action);
   }
 }
 
-function renderBank() {
+function matchingCards() {
   const query = search.value.toLocaleLowerCase().trim();
-  const results = bankCards.filter(card =>
-    (topic === 'All' || card.topic === topic) && card.text.toLocaleLowerCase().includes(query)
+  return bankCards.filter(card =>
+    (source === 'all' || card.source === source) &&
+    (topic === topics[0] || card.topic === topic) &&
+    card.text.toLocaleLowerCase().includes(query)
   );
+}
+
+function renderBank() {
+  clearNotice();
+  const results = matchingCards();
+  const available = results.filter(card => card.status === 'available').length;
+  byId('bank-shuffle').disabled = available === 0;
+  byId('result-count').textContent = available + ' available out of ' + results.length + ' cards.';
   const buttons = results.map(card => {
     const button = node('button', '', 'bank-card');
     button.type = 'button';
-    button.append(node('span', card.topic, 'bank-topic'), card.text);
-    button.addEventListener('click', () => replaceCard({ type: 'choose', cardId: card.id }));
+    button.dataset.source = card.source;
+    button.dataset.status = card.status;
+    button.disabled = card.status !== 'available';
+    let label = card.topic;
+    if (card.status === 'played') label += ' · Played';
+    if (card.status === 'current') label += ' · Current card';
+    button.append(node('span', label, 'bank-topic'), card.text);
+    if (!button.disabled) {
+      button.addEventListener('click', () => replaceCard({ type: 'choose', cardId: card.id }));
+    }
     return button;
   });
-  if (!buttons.length) buttons.push(node('p', 'No cards here. Try another topic or search.', 'empty'));
+  if (!buttons.length) buttons.push(node('p', 'No matching cards. Try another topic or search.', 'empty'));
   byId('cards').replaceChildren(...buttons);
   byId('cards').scrollTop = 0;
 }
 
+function selectSource(tab) {
+  topic = topics[0];
+  for (const button of byId('topics').children) {
+    button.setAttribute('aria-pressed', button.textContent === topic);
+  }
+  byId('topics').scrollLeft = 0;
+  source = tab.dataset.source;
+  for (const item of sourceTabs) {
+    item.setAttribute('aria-selected', item === tab);
+    item.tabIndex = item === tab ? 0 : -1;
+  }
+  byId('bank-panel').setAttribute('aria-labelledby', tab.id);
+}
+
+for (const tab of sourceTabs) {
+  tab.addEventListener('click', () => {
+    selectSource(tab);
+    renderBank();
+  });
+}
+byId('sources').addEventListener('keydown', event => {
+  const index = sourceTabs.indexOf(event.target);
+  if (index < 0) return;
+  let next;
+  switch (event.key) {
+    case 'ArrowRight': next = sourceTabs[(index + 1) % sourceTabs.length]; break;
+    case 'ArrowLeft': next = sourceTabs[(index - 1 + sourceTabs.length) % sourceTabs.length]; break;
+    case 'Home': next = sourceTabs[0]; break;
+    case 'End': next = sourceTabs.at(-1); break;
+    default: return;
+  }
+  event.preventDefault();
+  next.focus();
+  next.click();
+});
+
 async function openBank() {
   if (busy || !state.game.turn) return;
   const token = state.game.token;
-  topic = 'All';
+  bankCards = [];
   search.value = '';
   byId('topics').replaceChildren();
+  selectSource(sourceTabs[0]);
+  byId('result-count').textContent = '';
+  byId('bank-shuffle').disabled = true;
   byId('cards').replaceChildren(node('p', 'Loading questions…', 'empty'));
   showDialog('bank-dialog');
   try {
     const { cards } = await request('bank');
     if (!bank.open || !state.game?.turn || token !== state.game.token) return;
-    bankCards = cards;
+    bankCards = cards.sort((a, b) => Number(a.status !== 'available') - Number(b.status !== 'available'));
     for (const name of topics) {
       const button = node('button', name);
       button.type = 'button';
@@ -443,6 +506,10 @@ byId('restore-draft').addEventListener('click', () => {
 });
 byId('shuffle').addEventListener('click', () => replaceCard({ type: 'shuffle' }));
 byId('browse').addEventListener('click', openBank);
+byId('bank-shuffle').addEventListener('click', () => {
+  const ids = matchingCards().filter(card => card.status === 'available').map(card => card.id);
+  if (ids.length) replaceCard({ type: 'shuffle', ids });
+});
 search.addEventListener('input', renderBank);
 byId('replace').addEventListener('click', () => {
   byId('swap-dialog').close();

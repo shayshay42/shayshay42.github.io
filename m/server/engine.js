@@ -133,9 +133,17 @@ function replacements(game, deck) {
   return available.length > totalRounds - game.rounds.length ? available : [];
 }
 
-export function bank(game, seat, deck) {
-  if (!current(game, seat).turn) return [];
-  return replacements(game, deck).map(({ id, topic, text }) => ({ id, topic, text }));
+export function bank(game, seat, deck, fullBank = false) {
+  const { turn, round } = current(game, seat);
+  if (!turn) return [];
+  // Older open tabs expect only cards eligible for a fresh draw.
+  if (!fullBank) return replacements(game, deck).map(({ id, topic, text }) => ({ id, topic, text }));
+  const played = new Set(game.rounds.map(entry => entry.id));
+  return deck.map(({ id, topic, text, source }) => ({
+    id, topic, text,
+    source: source === 'pdf' || source === 'hinge' ? source : 'other',
+    status: id === round.id ? 'current' : played.has(id) ? 'played' : 'available'
+  }));
 }
 
 function drawSpare(game, candidates) {
@@ -191,17 +199,30 @@ export function act(game, seat, action, deck) {
   }
   if (action.type !== 'choose' && action.type !== 'shuffle') fail(400, 'Unknown action.');
   if (!turn) fail(409, 'This question is locked for both of you.');
-  const available = replacements(game, deck);
   let id;
   if (action.type === 'choose') {
-    if (!available.some(card => card.id === action.cardId)) fail(409, 'That card is unavailable.');
+    // A person can deliberately return to a skipped card, but never repeat a played one.
+    if (!deck.some(card => card.id === action.cardId) || game.rounds.some(entry => entry.id === action.cardId)) {
+      fail(409, 'That card is unavailable.');
+    }
+    if (!game.skipped.includes(action.cardId) && !replacements(game, deck).length) {
+      fail(409, 'That card is reserved for a later round. Choose a different one.');
+    }
     id = action.cardId;
+  } else if (action.ids !== undefined) {
+    if (!Array.isArray(action.ids) || !action.ids.length || action.ids.length > deck.length ||
+        !action.ids.every(value => typeof value === 'string')) fail(400, 'Choose a set of cards.');
+    const requested = new Set(action.ids);
+    const pool = replacements(game, deck).filter(card => requested.has(card.id));
+    if (!pool.length) fail(409, 'No fresh cards in this selection. Pick one by hand or change the filters.');
+    id = drawSpare(game, pool);
   } else {
+    const available = replacements(game, deck);
     const topic = cardFor(deck, round.id, number).topic;
     const gentler = available.filter(card => depth[card.topic] <= depth[topic]);
     id = drawSpare(game, gentler.length ? gentler : available);
   }
   const replacement = deal(id);
-  game.skipped.push(round.id);
+  if (!game.skipped.includes(round.id)) game.skipped.push(round.id);
   game.rounds[number - 1] = replacement;
 }

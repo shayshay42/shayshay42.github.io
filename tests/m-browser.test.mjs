@@ -104,14 +104,32 @@ test('the two seats alternate private card selection, lock answers and retain hi
     // Even a client holding an old prompt's token cannot take over the other seat's turn.
     await deniedAction(m, {type: 'shuffle', token: start.token}, 403);
     await deniedAction(m, {type: 'answer', text: 'Too early', token: start.token}, 403);
+    assert.ok((await s.locator('#shuffle').boundingBox()).height >= 44);
     await s.locator('#shuffle').click();
     await s.waitForFunction(text => document.querySelector('.question').textContent !== text, start.card.text);
     const shuffled = (await state(s)).game;
     assert.notEqual(shuffled.token, start.token);
     await s.locator('#browse').click();
     await s.locator('.bank-card').first().waitFor();
+    assert.equal(await s.locator('.bank-card').count(), 100);
+    assert.equal(await s.locator('.bank-card[data-status="current"]:disabled').count(), 1);
+    for (const source of ['pdf', 'hinge']) {
+      await s.locator('#source-' + source).click();
+      assert.equal(await s.locator('.bank-card').count(), 10);
+      assert.equal(await s.locator('.bank-card[data-source="' + source + '"]').count(), 10);
+    }
+    const options = await s.locator('.bank-card:enabled').evaluateAll(nodes =>
+      nodes.map(node => node.lastChild.textContent));
+    await s.locator('#search').fill('no matching prompts for this deliberately empty search');
+    assert.ok(await s.locator('#bank-shuffle').isDisabled());
+    await s.locator('#search').fill('');
+    await s.locator('#bank-shuffle').click();
+    await s.locator('#bank-dialog').waitFor({state: 'hidden'});
+    assert.ok(options.includes(await s.locator('.question').textContent()));
+    await waitingForPick(m, 'S');
+    await s.locator('#browse').click();
     await s.locator('#topics').getByText('Stories', {exact: true}).click();
-    const card = s.locator('.bank-card').first();
+    const card = s.locator('.bank-card:enabled').first();
     const keyword = await card.evaluate(node => node.lastChild.textContent.split(' ').slice(0, 2).join(' '));
     await s.locator('#search').fill(keyword);
     const chosen = await card.evaluate(node => node.lastChild.textContent);
