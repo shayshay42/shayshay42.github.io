@@ -120,27 +120,33 @@ function choices(field, heading, values) {
 }
 
 function updateSubmit() {
-  const valid = answer.value.trim() && (!state.game.bonus ||
-    (answerForm.elements.choice.value && answerForm.elements.guess.value));
+  const valid = state.game.bonus
+    ? answerForm.elements.choice.value && answerForm.elements.guess.value
+    : answer.value.trim();
   byId('submit').disabled = busy || !valid;
 }
 
 function answersFor(entry) {
   const fragment = document.createDocumentFragment();
+  const values = entry.card.choices;
   for (const seat of [state.seat, state.seat === 'S' ? 'M' : 'S']) {
     const reply = entry.answers[seat];
     const section = node('section', '', 'response');
-    section.append(node('h3', seat === state.seat ? 'You' : seat), node('p', reply.text, 'answer-text'));
-    if (Number.isInteger(reply.choice) && entry.card.choices) {
-      const values = entry.card.choices;
+    const name = seat === state.seat ? 'You' : seat;
+    section.append(node('h3', name));
+    if (values && Number.isInteger(reply.choice)) {
+      section.append(node('p', values[reply.choice], 'answer-text picked-answer'));
+    }
+    if (reply.text) section.append(node('p', reply.text, 'answer-text'));
+    if (values && Number.isInteger(reply.guess)) {
       const other = seat === 'S' ? 'M' : 'S';
       const hit = reply.guess === entry.answers[other].choice;
-      const note = 'Chose “' + values[reply.choice] + '” · Guessed “' + values[reply.guess] + '”';
-      section.append(node('p', note + (hit ? ' · +1' : ''), 'choice-line'));
+      const note = name + ' guessed “' + values[reply.guess] + '”';
+      section.append(node('p', note + (hit ? ' · Correct +1' : ' · Missed'), 'choice-line'));
     }
     fragment.append(section);
   }
-  if (Number.isInteger(entry.answers.S.choice)) {
+  if (values) {
     fragment.append(node('p', entry.points + ' of 2 guesses right', 'round-points'));
   }
   return fragment;
@@ -154,13 +160,15 @@ function animate(item, name) {
 function playView(lastGame) {
   const { seat, game } = state;
   const other = seat === 'S' ? 'M' : 'S';
-  const fresh = !lastGame || game.token !== lastGame.token || game.round !== lastGame.round;
+  const fresh = !lastGame || game.token !== lastGame.token || game.round !== lastGame.round ||
+    game.bonus !== lastGame.bonus;
   const revealed = game.revealed && !game.finished;
   const current = !game.revealed && !game.finished && !game.waitingForPick;
   byId('menu-title').textContent = 'Playing as ' + seat;
   byId('history').disabled = !game.history.length;
   byId('round').textContent = 'Card ' + game.round + ' / 10';
-  byId('score').textContent = game.score + ' / 6 points';
+  byId('score').hidden = !game.maxScore;
+  byId('score').textContent = game.maxScore ? game.score + ' / ' + game.maxScore + ' correct' : '';
   byId('waiting-for-pick').hidden = !game.waitingForPick;
   byId('current').hidden = !current;
   byId('complete').hidden = !game.finished;
@@ -175,7 +183,7 @@ function playView(lastGame) {
     byId('cards').replaceChildren();
   }
   if (fresh || !current) {
-    const draft = lastGame?.round === game.round && current && !game.submitted ? answer.value : '';
+    const draft = lastGame?.round === game.round && current && !game.submitted && !game.bonus ? answer.value : '';
     resetForm();
     if (draft.trim()) {
       previousDraft = draft;
@@ -189,7 +197,9 @@ function playView(lastGame) {
     return;
   }
   if (game.finished) {
-    byId('final-score').textContent = 'Together you guessed ' + game.score + ' out of 6.';
+    byId('final-score').textContent = game.maxScore
+      ? 'Together you guessed ' + game.score + ' out of ' + game.maxScore + '.'
+      : 'Ten stories from each of you.';
     return;
   }
   if (revealed) {
@@ -213,6 +223,9 @@ function playView(lastGame) {
     prompt.textContent = game.card.text;
     animate(byId('face'), 'deal');
     byId('predictions').hidden = !game.bonus;
+    answer.hidden = game.bonus;
+    answer.disabled = game.bonus;
+    answer.required = !game.bonus;
     if (game.bonus && !game.submitted) {
       choices('choice', 'Your pick', game.card.choices);
       choices('guess', 'Guess ' + other + '’s pick', game.card.choices);
@@ -348,6 +361,7 @@ function renderBank() {
     button.dataset.status = card.status;
     button.disabled = card.status !== 'available';
     let label = card.topic;
+    if (card.source === 'choice' && source !== 'choice') label += ' · Multiple choice';
     if (card.status === 'played') label += ' · Played';
     if (card.status === 'current') label += ' · Current card';
     button.append(node('span', label, 'bank-topic'), card.text);
@@ -488,12 +502,14 @@ answerForm.addEventListener('input', updateSubmit);
 answerForm.addEventListener('submit', event => {
   event.preventDefault();
   if (answerForm.hidden) return;
-  const text = answer.value.trim();
-  if (!text) return;
-  const data = { type: 'answer', token: state.game.token, text };
+  const data = { type: 'answer', token: state.game.token };
   if (state.game.bonus) {
+    if (!answerForm.elements.choice.value || !answerForm.elements.guess.value) return;
     data.choice = Number(answerForm.elements.choice.value);
     data.guess = Number(answerForm.elements.guess.value);
+  } else {
+    data.text = answer.value.trim();
+    if (!data.text) return;
   }
   submit('play', data);
 });

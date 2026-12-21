@@ -30,14 +30,35 @@ async function claimSeat(page, initial) {
   return key;
 }
 
+async function chooseFrom(page, source) {
+  await page.locator('#browse').click();
+  await page.locator('.bank-card').first().waitFor();
+  await page.locator('#source-' + source).click();
+  const card = page.locator('.bank-card:enabled').first();
+  const text = await card.evaluate(node => node.lastChild.textContent);
+  await card.click();
+  await page.waitForFunction(expected => document.querySelector('.question').textContent === expected, text);
+}
+
 async function respond(page, number) {
-  const current = await state(page);
-  if (current.game.bonus) {
-    await page.locator('#choice-options .option').nth(0).click();
-    await page.locator('#guess-options .option').nth(0).click();
+  const { game, seat } = await state(page);
+  const submit = page.locator('#submit');
+  assert.ok(await submit.isDisabled());
+  if (game.bonus) {
+    assert.ok(await page.locator('#answer').isHidden());
+    assert.equal(await page.locator('#choice-options .option:visible').count(), 4);
+    assert.equal(await page.locator('#guess-options .option:visible').count(), 4);
+    await page.locator('#choice-options .option').nth(seat === 'S' ? 0 : 1).click();
+    assert.ok(await submit.isDisabled(), 'A guess is required too');
+    // Only S guesses correctly, regardless of which player picked the card.
+    await page.locator('#guess-options .option').nth(1).click();
+  } else {
+    assert.equal(game.card.choices, null);
+    assert.ok(await page.locator('#predictions').isHidden());
+    await page.locator('#answer').fill('Private test answer ' + seat + ' ' + number);
   }
-  await page.locator('#answer').fill('Private test answer ' + current.seat + ' ' + number);
-  await page.locator('#submit').click();
+  assert.ok(await submit.isEnabled());
+  await submit.click();
 }
 
 async function sync(page) {
@@ -56,6 +77,7 @@ async function waitingForPick(page, initial) {
   assert.equal(game.turn, false);
   assert.equal(game.card, null);
   assert.equal(game.token, null);
+  assert.ok(!game.bonus, 'The waiting player cannot infer the card format before it is locked');
 }
 
 async function deniedAction(page, action, expected) {
@@ -111,12 +133,12 @@ test('the two seats alternate private card selection, lock answers and retain hi
     assert.notEqual(shuffled.token, start.token);
     await s.locator('#browse').click();
     await s.locator('.bank-card').first().waitFor();
-    assert.equal(await s.locator('.bank-card').count(), 100);
+    assert.equal(await s.locator('.bank-card').count(), 120);
     assert.equal(await s.locator('.bank-card[data-status="current"]:disabled').count(), 1);
-    for (const source of ['pdf', 'hinge']) {
+    for (const [source, count] of [['pdf', 10], ['choice', 20], ['hinge', 10]]) {
       await s.locator('#source-' + source).click();
-      assert.equal(await s.locator('.bank-card').count(), 10);
-      assert.equal(await s.locator('.bank-card[data-source="' + source + '"]').count(), 10);
+      assert.equal(await s.locator('.bank-card').count(), count);
+      assert.equal(await s.locator('.bank-card[data-source="' + source + '"]').count(), count);
     }
     const options = await s.locator('.bank-card:enabled').evaluateAll(nodes =>
       nodes.map(node => node.lastChild.textContent));
@@ -126,8 +148,11 @@ test('the two seats alternate private card selection, lock answers and retain hi
     await s.locator('#bank-shuffle').click();
     await s.locator('#bank-dialog').waitFor({state: 'hidden'});
     assert.ok(options.includes(await s.locator('.question').textContent()));
+    assert.ok(await s.locator('#predictions').isHidden());
+    assert.ok(await s.locator('#score').isHidden());
     await waitingForPick(m, 'S');
     await s.locator('#browse').click();
+    await s.locator('#source-choice').click();
     await s.locator('#topics').getByText('Stories', {exact: true}).click();
     const card = s.locator('.bank-card:enabled').first();
     const keyword = await card.evaluate(node => node.lastChild.textContent.split(' ').slice(0, 2).join(' '));
@@ -135,11 +160,21 @@ test('the two seats alternate private card selection, lock answers and retain hi
     const chosen = await card.evaluate(node => node.lastChild.textContent);
     await card.click();
     await s.waitForFunction(text => document.querySelector('.question').textContent === text, chosen);
+    assert.ok(await s.locator('#predictions').isVisible());
+    assert.ok(await s.locator('#answer').isHidden());
+    await chooseFrom(s, 'pdf');
+    assert.ok(await s.locator('#answer').isVisible());
+    assert.ok(await s.locator('#predictions').isHidden());
+    await chooseFrom(s, 'choice');
+    assert.equal((await state(s)).game.bonus, true, 'A chosen multiple-choice card scores even in round 1');
     await m.reload();
 
+    let scored = 0;
     for (let round = 1; round <= 10; round++) {
       const [picker, partner] = round % 2 ? [s, m] : [m, s];
+      if ([3, 6, 9].includes(round)) await chooseFrom(picker, 'hinge');
       const { seat, game } = await state(picker);
+      if ([3, 6, 9].includes(round)) assert.equal(game.bonus, false, 'Written cards never require guesses');
       assert.equal(game.round, round);
       assert.equal(game.picker, seat);
       assert.equal(game.turn, true);
@@ -156,12 +191,15 @@ test('the two seats alternate private card selection, lock answers and retain hi
       } else {
         await sync(partner);
       }
-      await partner.locator('#answer').waitFor();
+      await partner.locator('#answer-form').waitFor();
       const sealed = (await state(partner)).game;
       assert.equal(sealed.partnerSubmitted, true);
       assert.equal(sealed.turn, false);
       assert.equal(sealed.token, game.token);
       assert.equal(sealed.card.text, game.card.text);
+      assert.equal(sealed.bonus, game.bonus);
+      assert.equal(sealed.maxScore, 2 * scored, 'A sealed pick has yet to count toward the score');
+      assert.equal(sealed.history.length, round - 1);
       assert.ok(!JSON.stringify(sealed).includes('Private test answer ' + seat + ' ' + round));
       for (const page of [s, m]) {
         assert.equal(await page.locator('.question').textContent(), game.card.text);
@@ -171,9 +209,22 @@ test('the two seats alternate private card selection, lock answers and retain hi
       await partner.locator('#reveal').waitFor();
       await sync(picker);
       await picker.locator('#reveal').waitFor();
-      const reveal = await picker.locator('#answers').innerText();
-      assert.ok(reveal.includes('Private test answer S ' + round));
-      assert.ok(reveal.includes('Private test answer M ' + round));
+      const reveal = picker.locator('#answers');
+      if (game.bonus) {
+        scored++;
+        const selected = await reveal.locator('.picked-answer').allTextContents();
+        assert.deepEqual(selected.sort(), game.card.choices.slice(0, 2).sort());
+        assert.equal(await reveal.locator('.choice-line').count(), 2);
+      } else {
+        assert.equal(await reveal.locator('.choice-line, .round-points').count(), 0);
+        const text = await reveal.innerText();
+        assert.ok(text.includes('Private test answer S ' + round));
+        assert.ok(text.includes('Private test answer M ' + round));
+      }
+      const revealed = (await state(picker)).game;
+      assert.equal(revealed.score, scored);
+      assert.equal(revealed.maxScore, 2 * scored);
+      assert.ok((await picker.locator('#score').innerText()).includes(scored + ' / ' + 2 * scored));
       if (round < 10) {
         assert.match(await partner.locator('#next-picker').innerText(), /You choose/);
         assert.match(await picker.locator('#next-picker').innerText(), new RegExp('^' + (seat === 'S' ? 'M' : 'S') + ' chooses'));
@@ -189,10 +240,11 @@ test('the two seats alternate private card selection, lock answers and retain hi
       await m.locator('#reveal').waitFor({state: 'hidden'});
     }
     await Promise.all([s.locator('#complete').waitFor(), m.locator('#complete').waitFor()]);
-    assert.equal((await state(s)).game.score, 6);
+    assert.equal((await state(s)).game.score, scored);
     await m.reload();
     await m.locator('#review').click();
     assert.equal(await m.locator('#past details').count(), 10);
+    assert.equal(await m.locator('#past .picked-answer').count(), 2 * scored);
     await m.keyboard.press('Escape');
 
     await unlock(replacement);

@@ -1,5 +1,4 @@
 const totalRounds = 10;
-const bonusRounds = new Set([3, 6, 9]);
 const depth = { 'Little things': 1, 'Growing up': 1, Stories: 2, 'Getting closer': 3, Us: 3 };
 
 function fail(status, message) {
@@ -79,41 +78,45 @@ function current(game, seat) {
   return { round, number, picker, turn, waitingForPick, revealed, finished: position === totalRounds };
 }
 
-function cardFor(deck, id, number) {
+function cardFor(deck, id, completedPrediction = false) {
   const card = deck.find(item => item.id === id);
   if (!card) fail(500, 'This card is unavailable.');
   return {
     id, topic: card.topic, text: card.text,
-    choices: bonusRounds.has(number) ? card.choices : null
+    choices: card.format === 'choice' || completedPrediction ? card.choices : null
   };
 }
 
-function pointsFor(number, answers) {
-  if (!bonusRounds.has(number)) return 0;
-  const { S, M } = answers;
-  return Number(S.guess === M.choice) + Number(M.guess === S.choice);
+function revealedRound(entry, index, deck) {
+  const { S, M } = entry.answers;
+  // Keep already revealed predictions. A half-finished old bonus becomes written-only.
+  const predicted = [S, M].every(reply => validChoice(reply.choice) && validChoice(reply.guess));
+  return {
+    round: index + 1,
+    card: cardFor(deck, entry.id, predicted),
+    answers: predicted ? entry.answers : { S: { text: S.text }, M: { text: M.text } },
+    points: predicted ? Number(S.guess === M.choice) + Number(M.guess === S.choice) : 0
+  };
 }
 
 export function project(game, seat, deck) {
   const { round, number, picker, turn, waitingForPick, revealed, finished } = current(game, seat);
   // A faster player can start the next card while the other still has this reveal to read.
   // Only completed rounds through this seat's cursor belong in the response.
-  const history = game.rounds.slice(0, revealed ? number : number - 1).map((entry, index) => ({
-    round: index + 1,
-    card: cardFor(deck, entry.id, index + 1),
-    answers: entry.answers,
-    points: pointsFor(index + 1, entry.answers)
-  }));
+  const history = game.rounds.slice(0, revealed ? number : number - 1)
+    .map((entry, index) => revealedRound(entry, index, deck));
+  const card = waitingForPick ? null : cardFor(deck, round.id);
   return {
     round: number,
-    card: waitingForPick ? null : cardFor(deck, round.id, number),
+    card,
     token: waitingForPick ? null : round.token,
     picker,
     nextPicker: number < totalRounds ? otherSeat(picker) : null,
     waitingForPick,
     turn,
-    bonus: bonusRounds.has(number),
+    bonus: Boolean(card?.choices),
     score: history.reduce((sum, entry) => sum + entry.points, 0),
+    maxScore: history.filter(entry => entry.card.choices).length * 2,
     submitted: Boolean(round.answers[seat]),
     partnerSubmitted: Boolean(round.answers[otherSeat(seat)]),
     revealed,
@@ -139,9 +142,9 @@ export function bank(game, seat, deck, fullBank = false) {
   // Older open tabs expect only cards eligible for a fresh draw.
   if (!fullBank) return replacements(game, deck).map(({ id, topic, text }) => ({ id, topic, text }));
   const played = new Set(game.rounds.map(entry => entry.id));
-  return deck.map(({ id, topic, text, source }) => ({
+  return deck.map(({ id, topic, text, source, format }) => ({
     id, topic, text,
-    source: source === 'pdf' || source === 'hinge' ? source : 'other',
+    source: format === 'choice' ? 'choice' : source === 'pdf' || source === 'hinge' ? source : 'other',
     status: id === round.id ? 'current' : played.has(id) ? 'played' : 'available'
   }));
 }
@@ -169,16 +172,16 @@ function validChoice(value) {
   return Number.isInteger(value) && value >= 0 && value < 4;
 }
 
-function answerFor(number, action) {
+function answerFor(card, action) {
+  const { choice = null, guess = null } = action;
+  if (card.choices) {
+    if (!validChoice(choice) || !validChoice(guess)) fail(400, 'Choose your answer and make a guess.');
+    return { text: '', choice, guess };
+  }
+  if (choice !== null || guess !== null) fail(400, 'This card takes a written answer only. Refresh and try again.');
   const text = typeof action.text === 'string' ? action.text.trim() : '';
   if (!text || text.length > 1200) fail(400, 'Write an answer of 1 to 1,200 characters.');
-  const { choice = null, guess = null } = action;
-  if (bonusRounds.has(number)) {
-    if (!validChoice(choice) || !validChoice(guess)) fail(400, 'Choose your answer and make a guess.');
-  } else if (choice !== null || guess !== null) {
-    fail(400, 'This card takes a written answer only.');
-  }
-  return { text, choice, guess };
+  return { text };
 }
 
 export function act(game, seat, action, deck) {
@@ -194,7 +197,7 @@ export function act(game, seat, action, deck) {
   if (revealed) fail(409, 'This card has already been revealed.');
   if (action.type === 'answer') {
     if (round.answers[seat]) fail(409, 'Your answer has already been submitted.');
-    round.answers[seat] = answerFor(number, action);
+    round.answers[seat] = answerFor(cardFor(deck, round.id), action);
     return;
   }
   if (action.type !== 'choose' && action.type !== 'shuffle') fail(400, 'Unknown action.');
@@ -218,7 +221,7 @@ export function act(game, seat, action, deck) {
     id = drawSpare(game, pool);
   } else {
     const available = replacements(game, deck);
-    const topic = cardFor(deck, round.id, number).topic;
+    const topic = cardFor(deck, round.id).topic;
     const gentler = available.filter(card => depth[card.topic] <= depth[topic]);
     id = drawSpare(game, gentler.length ? gentler : available);
   }

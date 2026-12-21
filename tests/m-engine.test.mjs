@@ -170,7 +170,69 @@ test('the person who locked a legacy card keeps that turn even if the other had 
   assert.equal(project(game, 'M', deck).turn, true);
 });
 
-test('all ten rounds survive serialization, score once per correct prediction and keep a private history', () => {
+test('existing completed guesses retain their scores and a pending written reply stays private', () => {
+  const game = newGame(deck, 'S');
+  for (let round = 1; round <= 5; round++) {
+    const current = game.rounds.at(-1);
+    current.answers = {
+      S: { text: 'first reply', choice: null, guess: null },
+      M: { text: 'second reply', choice: null, guess: null }
+    };
+    if (round === 3) {
+      current.answers.S = { text: 'earlier S', choice: 1, guess: 2 };
+      current.answers.M = { text: 'earlier M', choice: 2, guess: 0 };
+    }
+    send(game, 'S', 'next');
+    send(game, 'M', 'next');
+  }
+  game.rounds.at(-1).answers.M = { text: 'sealed before update', choice: 1, guess: 0 };
+  const next = project(game, 'S', deck);
+  assert.equal(next.bonus, false);
+  assert.equal(next.card.choices, null);
+  assert.doesNotMatch(JSON.stringify(next), /sealed before update/);
+  assert.equal(next.maxScore, 2);
+  assert.equal(next.score, 1);
+  assert.deepEqual(next.history[2].card.choices, deck[0].choices);
+  assert.equal(next.history[2].answers.M.text, 'earlier M');
+  send(game, 'S', 'answer', { text: 'written after update' });
+  const reveal = project(game, 'M', deck);
+  assert.equal(reveal.history[5].card.choices, null);
+  assert.deepEqual(reveal.history[5].answers.M, { text: 'sealed before update' });
+  assert.equal(reveal.score, 1);
+  assert.equal(reveal.maxScore, 2);
+});
+
+test('a choice card alone requires guessing, even outside a former bonus round', () => {
+  const cards = [...deck, { ...deck[0], id: 'mc-test', format: 'choice', source: 'original' }];
+  const game = newGame(cards, 'S');
+  const question = bank(game, 'S', cards, true).find(card => card.source === 'choice');
+  assert.equal(question.id, 'mc-test');
+  act(game, 'S', { type: 'choose', token: game.rounds[0].token, cardId: question.id }, cards);
+  const state = project(game, 'S', cards);
+  assert.equal(state.bonus, true);
+  assert.equal(state.maxScore, 0);
+  assert.equal(project(game, 'M', cards).bonus, false);
+  assert.equal(state.card.choices.length, 4);
+  const answer = (seat, fields) => act(game, seat, { type: 'answer', token: state.token, ...fields }, cards);
+  for (const invalid of [undefined, null, -1, 4, '1', 2.5]) {
+    assert.throws(() => answer('S', { choice: 0, guess: invalid }), { status: 400 });
+    assert.throws(() => answer('S', { choice: invalid, guess: 1 }), { status: 400 });
+  }
+  answer('S', { choice: 0, guess: 3 });
+  const waiting = project(game, 'M', cards);
+  assert.equal(waiting.bonus, true);
+  assert.deepEqual(waiting.history, []);
+  assert.equal(waiting.score, 0);
+  assert.equal(waiting.maxScore, 0);
+  answer('M', { choice: 3, guess: 0 });
+  const revealed = project(game, 'S', cards);
+  assert.equal(revealed.score, 2);
+  assert.equal(revealed.maxScore, 2);
+  assert.equal(revealed.history[0].answers.S.choice, 0);
+  assert.throws(() => answer('M', { choice: 1, guess: 3 }), { status: 409 });
+});
+
+test('all ten written rounds survive serialization and never ask for guesses', () => {
   let game = newGame(deck, 'S');
   const seen = new Set();
   for (let round = 1; round <= 10; round++) {
@@ -180,25 +242,20 @@ test('all ten rounds survive serialization, score once per correct prediction an
     assert.equal(state.turn, true);
     assert.equal(state.nextPicker, round === 10 ? null : other);
     assert.equal(project(game, other, deck).card, null);
-    const bonus = [3, 6, 9].includes(round);
     assert.equal(state.round, round);
-    assert.equal(state.bonus, bonus);
+    assert.equal(state.bonus, false);
+    assert.equal(state.card.choices, null);
     assert.equal(state.history.length, round - 1);
     assert.ok(!seen.has(state.card.id));
     seen.add(state.card.id);
     if (round === 10) assert.equal(state.card.id, 'c10');
-    if (bonus) {
-      assert.equal(state.card.choices.length, 4);
-      for (const guess of [null, -1, 4, '1', 2.5]) {
-        reject(game, picker, 400, 'answer', { text: 'Test', choice: 1, guess });
-      }
-    }
-    send(game, picker, 'answer', { text: picker, ...(bonus && { choice: 0, guess: 3 }) });
+    reject(game, picker, 400, 'answer', { text: 'Test', choice: 1, guess: 2 });
+    send(game, picker, 'answer', { text: picker });
     game = JSON.parse(JSON.stringify(game));
     assert.equal(project(game, 'M', deck).score, state.score);
-    send(game, other, 'answer', { text: other, ...(bonus && { choice: 3, guess: 0 }) });
+    send(game, other, 'answer', { text: other });
     const revealed = project(game, 'S', deck);
-    assert.equal(revealed.history.at(-1).points, bonus ? 2 : 0);
+    assert.equal(revealed.history.at(-1).points, 0);
     reject(game, 'M', 409, 'answer', { text: 'duplicate' });
     send(game, 'S', 'next');
     assert.equal(project(game, 'M', deck).finished, false);
@@ -207,7 +264,8 @@ test('all ten rounds survive serialization, score once per correct prediction an
   for (const seat of ['S', 'M']) {
     const result = project(game, seat, deck);
     assert.equal(result.finished, true);
-    assert.equal(result.score, 6);
+    assert.equal(result.score, 0);
+    assert.equal(result.maxScore, 0);
     assert.equal(result.history.length, 10);
     reject(game, seat, 409, 'next');
   }
@@ -229,8 +287,7 @@ test('bank exhaustion leaves enough unused cards to complete the game', () => {
     const state = project(game, picker, deck);
     assert.ok(!seen.has(state.card.id));
     seen.add(state.card.id);
-    const guesses = state.bonus ? { choice: 2, guess: 1 } : {};
-    for (const seat of [picker, other]) send(game, seat, 'answer', { text: 'ok', ...guesses });
+    for (const seat of [picker, other]) send(game, seat, 'answer', { text: 'ok' });
     for (const seat of ['S', 'M']) send(game, seat, 'next');
   }
   assert.equal(seen.size, 60);

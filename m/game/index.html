@@ -51,7 +51,7 @@
       <h1 class="sr">S and M</h1>
       <header class="topline">
         <span id="round"></span>
-        <span id="score" aria-label="Shared score"></span>
+        <span id="score" hidden></span>
         <button id="menu" class="icon" aria-label="Game menu" aria-haspopup="dialog">•••</button>
       </header>
       <div id="waiting-for-pick" hidden>
@@ -154,6 +154,7 @@
       <button type="button" role="tab" id="source-all" data-source="all" aria-selected="true" aria-controls="bank-panel" autofocus>All</button>
       <button type="button" role="tab" id="source-pdf" data-source="pdf" aria-selected="false" aria-controls="bank-panel" tabindex="-1">Official PDF</button>
       <button type="button" role="tab" id="source-hinge" data-source="hinge" aria-selected="false" aria-controls="bank-panel" tabindex="-1">Hinge</button>
+      <button type="button" role="tab" id="source-choice" data-source="choice" aria-selected="false" aria-controls="bank-panel" tabindex="-1">Multiple choice</button>
     </div>
     <div id="bank-panel" role="tabpanel" aria-labelledby="source-all">
       <div class="bank-tools">
