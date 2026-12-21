@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { act, bank, newGame, project } from './engine.js';
+import { act, bank, enableTurns, newGame, project } from './engine.js';
 import deck from './deck.json';
 
 const players = ['S', 'M'];
@@ -123,7 +123,7 @@ export class PairRoom extends DurableObject {
       cookies = { device, session, lifetime: week };
     }
 
-    const taken = this.sql.exec('SELECT seat FROM devices WHERE seat IS NOT NULL').toArray();
+    const taken = this.sql.exec('SELECT seat FROM devices WHERE seat IS NOT NULL ORDER BY rowid').toArray();
     if (!seat) {
       if (route !== 'unlock' && route !== 'state') fail(403, 'Choose a seat first.');
       const available = players.filter(player => !taken.some(row => row.seat === player));
@@ -135,7 +135,10 @@ export class PairRoom extends DurableObject {
     }
     let game = this.ctx.storage.kv.get('game');
     if (!game) {
-      game = newGame(deck);
+      game = newGame(deck, seat);
+      this.ctx.storage.kv.put('game', game);
+    } else if (!game.turnBased) {
+      enableTurns(game, taken[0].seat);
       this.ctx.storage.kv.put('game', game);
     }
     if (route === 'bank') {
@@ -196,6 +199,12 @@ async function api(request, env, url) {
   const client = hash(request.headers.get('CF-Connecting-IP') || 'local');
   const room = env.ROOM.getByName('pair');
   const result = await room.handle(route, body, readCookie(request, 'device'), readCookie(request, 'session'), client);
+  // Tabs opened before the turn-based client expect a card object even while waiting.
+  const game = result.data.game;
+  if (game?.waitingForPick && !request.headers.has('X-M-Turns')) {
+    game.card = { text: 'Waiting for ' + game.picker + ' to choose. Refresh to see the new turn controls.' };
+    game.bonus = false;
+  }
   const headers = new Headers();
   if (result.cookies) {
     const { device, session, lifetime } = result.cookies;

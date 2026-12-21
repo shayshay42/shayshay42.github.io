@@ -156,13 +156,15 @@ button:active:enabled { transform: translateY(1px); }
 #menu { margin-right: -10px; color: var(--ink); letter-spacing: 2px; font-size: 13px; }
 .card-actions { display: flex; justify-content: center; gap: 26px; padding: 4px 0 12px; }
 .card-actions .plain { font-size: 14px; }
+#card-actions[hidden] + #answer-form { margin-top: 22px; }
 #answer { resize: vertical; min-height: 100px; max-height: 44svh; }
 .answer-actions { margin-top: 14px; }
 #privacy-note, #draft p { color: var(--soft); font-size: 14px; }
 #submit { flex-shrink: 0; }
 #draft { padding: 12px 0 6px; }
-.message { text-align: center; padding: 8px 0 28px; }
+.message { text-align: center; padding: 24px 0 28px; }
 .message h2 { font-size: 19px; margin-bottom: 5px; }
+#pick-status:focus { outline: none; }
 fieldset { padding: 0; border: 0; min-inline-size: 0; }
 legend { padding: 0; font-weight: 600; }
 #predictions { display: grid; gap: 18px; margin-bottom: 20px; }
@@ -191,6 +193,8 @@ legend { padding: 0; font-weight: 600; }
 .answer-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .choice-line { font-size: 14px; color: var(--soft); margin-top: 8px; line-height: 1.5; }
 .round-points { color: var(--red); font-weight: 600; font-size: 15px; }
+#next-picker { color: var(--soft); text-align: center; margin-top: 18px; font-size: 15px; }
+#next-picker:not([hidden]) + #next { margin-top: 10px; }
 #next, #review { width: 100%; margin-top: 20px; }
 #final-score { margin-top: 10px; font-size: 16px; }
 

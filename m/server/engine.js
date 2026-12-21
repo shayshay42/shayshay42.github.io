@@ -25,7 +25,12 @@ function deal(id) {
   return { id, token, answers: {} };
 }
 
-export function newGame(deck) {
+function otherSeat(seat) {
+  return seat === 'S' ? 'M' : 'S';
+}
+
+export function newGame(deck, firstPicker) {
+  if (firstPicker !== 'S' && firstPicker !== 'M') fail(400, 'Choose a seat first.');
   const ids = deck.map(card => card.id);
   if (ids.length < totalRounds || new Set(ids).size !== ids.length) {
     fail(500, 'The deck is unavailable.');
@@ -39,11 +44,26 @@ export function newGame(deck) {
   ];
   return {
     order,
-    firstPicker: randomIndex(2) ? 'S' : 'M',
+    firstPicker,
+    turnBased: true,
     position: { S: 0, M: 0 },
     rounds: [deal(order[0])],
     skipped: []
   };
+}
+
+// Before turns, either player could answer first, regardless of who had the bank.
+// Keep the live card and anchor the rotation to the person who already answered it.
+export function enableTurns(game, firstSeat) {
+  if (game.turnBased) return;
+  const number = game.rounds.length;
+  const [answeredFirst] = Object.keys(game.rounds[number - 1].answers);
+  if (answeredFirst) {
+    game.firstPicker = number % 2 === 1 ? answeredFirst : otherSeat(answeredFirst);
+  } else if (number === 1) {
+    game.firstPicker = firstSeat;
+  }
+  game.turnBased = true;
 }
 
 function current(game, seat) {
@@ -52,8 +72,11 @@ function current(game, seat) {
   const number = Math.min(position + 1, totalRounds);
   const round = game.rounds[number - 1];
   const revealed = Boolean(round.answers.S && round.answers.M);
-  const turn = !revealed && (seat === game.firstPicker) === (number % 2 === 1);
-  return { round, number, turn, revealed, finished: position === totalRounds };
+  const picker = number % 2 === 1 ? game.firstPicker : otherSeat(game.firstPicker);
+  const choosing = !round.answers[picker];
+  const turn = choosing && seat === picker;
+  const waitingForPick = choosing && seat !== picker;
+  return { round, number, picker, turn, waitingForPick, revealed, finished: position === totalRounds };
 }
 
 function cardFor(deck, id, number) {
@@ -72,7 +95,7 @@ function pointsFor(number, answers) {
 }
 
 export function project(game, seat, deck) {
-  const { round, number, turn, revealed, finished } = current(game, seat);
+  const { round, number, picker, turn, waitingForPick, revealed, finished } = current(game, seat);
   // A faster player can start the next card while the other still has this reveal to read.
   // Only completed rounds through this seat's cursor belong in the response.
   const history = game.rounds.slice(0, revealed ? number : number - 1).map((entry, index) => ({
@@ -83,13 +106,16 @@ export function project(game, seat, deck) {
   }));
   return {
     round: number,
-    card: cardFor(deck, round.id, number),
-    token: round.token,
+    card: waitingForPick ? null : cardFor(deck, round.id, number),
+    token: waitingForPick ? null : round.token,
+    picker,
+    nextPicker: number < totalRounds ? otherSeat(picker) : null,
+    waitingForPick,
     turn,
     bonus: bonusRounds.has(number),
     score: history.reduce((sum, entry) => sum + entry.points, 0),
     submitted: Boolean(round.answers[seat]),
-    partnerSubmitted: Boolean(round.answers[seat === 'S' ? 'M' : 'S']),
+    partnerSubmitted: Boolean(round.answers[otherSeat(seat)]),
     revealed,
     history,
     finished
@@ -108,7 +134,7 @@ function replacements(game, deck) {
 }
 
 export function bank(game, seat, deck) {
-  if (current(game, seat).revealed) return [];
+  if (!current(game, seat).turn) return [];
   return replacements(game, deck).map(({ id, topic, text }) => ({ id, topic, text }));
 }
 
@@ -148,8 +174,9 @@ function answerFor(number, action) {
 }
 
 export function act(game, seat, action, deck) {
-  const { round, number, turn, revealed, finished } = current(game, seat);
+  const { round, number, turn, waitingForPick, revealed, finished } = current(game, seat);
   if (!action || typeof action.type !== 'string') fail(400, 'Choose an action.');
+  if (waitingForPick) fail(403, 'Wait for the other player to lock in a card.');
   if (finished || action.token !== round.token) fail(409, 'This card has changed. Refresh to continue.');
   if (action.type === 'next') {
     if (!revealed) fail(409, 'Both answers are needed to continue.');
@@ -163,10 +190,7 @@ export function act(game, seat, action, deck) {
     return;
   }
   if (action.type !== 'choose' && action.type !== 'shuffle') fail(400, 'Unknown action.');
-  if (action.type === 'choose' && !turn) fail(403, 'It’s the other player’s turn to choose.');
-  if ((round.answers.S || round.answers.M) && action.confirm !== true) {
-    fail(409, 'Confirm to discard the sealed answer and replace this card.');
-  }
+  if (!turn) fail(409, 'This question is locked for both of you.');
   const available = replacements(game, deck);
   let id;
   if (action.type === 'choose') {

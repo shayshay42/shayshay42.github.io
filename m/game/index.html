@@ -54,9 +54,19 @@
         <span id="score" aria-label="Shared score"></span>
         <button id="menu" class="icon" aria-label="Game menu" aria-haspopup="dialog">•••</button>
       </header>
+      <div id="waiting-for-pick" hidden>
+        <div class="card cover" aria-hidden="true">
+          <span class="monogram">M</span>
+          <img class="drawing" src="/unicorn.webp" width="720" height="472" alt="">
+          <span class="monogram">M</span>
+        </div>
+        <div class="message" role="status">
+          <h2 id="pick-status" tabindex="-1"></h2>
+        </div>
+      </div>
       <div id="current">
         <div class="card" id="face">
-          <h2 class="question prompt" tabindex="-1"></h2>
+          <h2 class="question prompt" tabindex="-1" aria-live="polite"></h2>
           <img class="signature" src="/unicorn.webp" width="720" height="472" alt="">
         </div>
         <div class="card-actions" id="card-actions">
@@ -87,6 +97,7 @@
 
       <section id="reveal" hidden>
         <div id="answers"></div>
+        <p id="next-picker" hidden></p>
         <button id="next" class="primary"></button>
       </section>
 
@@ -142,7 +153,7 @@
 
   <dialog id="swap-dialog" aria-labelledby="swap-title">
     <h2 id="swap-title">Replace this card?</h2>
-    <p>Both of you will get a new question. Any answers on this card will be discarded without being shown.</p>
+    <p>Replacing this card clears your draft. The other player will only see the question you lock in.</p>
     <div class="actions">
       <button class="plain close">Cancel</button>
       <button class="primary" id="replace">Replace card</button>

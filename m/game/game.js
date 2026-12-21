@@ -48,10 +48,10 @@ function showDialog(id) {
 }
 
 async function request(path, data) {
-  const options = { cache: 'no-store', signal: AbortSignal.timeout(15000) };
+  const options = { cache: 'no-store', signal: AbortSignal.timeout(15000), headers: { 'X-M-Turns': '1' } };
   if (data) {
     options.method = 'POST';
-    options.headers = { 'Content-Type': 'application/json' };
+    options.headers['Content-Type'] = 'application/json';
     options.body = JSON.stringify(data);
   }
   const response = await fetch('/api/' + path, options);
@@ -81,7 +81,7 @@ function clearPrivateView() {
   search.value = '';
   byId('recovery-key').value = '';
   byId('recover-form').reset();
-  for (const id of ['answers', 'cards', 'past', 'score', 'round', 'menu-title', 'final-score']) {
+  for (const id of ['answers', 'cards', 'past', 'score', 'round', 'menu-title', 'final-score', 'pick-status', 'next-picker']) {
     byId(id).replaceChildren();
   }
   document.querySelector('.question').textContent = '';
@@ -148,26 +148,39 @@ function animate(item, name) {
 function playView(lastGame) {
   const { seat, game } = state;
   const other = seat === 'S' ? 'M' : 'S';
-  const fresh = !lastGame || game.token !== lastGame.token;
+  const fresh = !lastGame || game.token !== lastGame.token || game.round !== lastGame.round;
   const revealed = game.revealed && !game.finished;
-  const current = !game.revealed && !game.finished;
+  const current = !game.revealed && !game.finished && !game.waitingForPick;
   byId('menu-title').textContent = 'Playing as ' + seat;
   byId('history').disabled = !game.history.length;
   byId('round').textContent = 'Card ' + game.round + ' / 10';
   byId('score').textContent = game.score + ' / 6 points';
+  byId('waiting-for-pick').hidden = !game.waitingForPick;
   byId('current').hidden = !current;
   byId('complete').hidden = !game.finished;
   byId('reveal').hidden = !revealed;
-  if (fresh || !current) {
+  byId('card-actions').hidden = !game.turn;
+  answerForm.hidden = !current || game.submitted;
+  if (fresh || !game.turn) {
     bank.close();
     byId('swap-dialog').close();
     pendingSwap = undefined;
+    bankCards = [];
+    byId('cards').replaceChildren();
+  }
+  if (fresh || !current) {
     const draft = lastGame?.round === game.round && current && !game.submitted ? answer.value : '';
     resetForm();
     if (draft.trim()) {
       previousDraft = draft;
       byId('draft').hidden = false;
     }
+  }
+  if (game.waitingForPick) {
+    document.querySelector('.question').textContent = '';
+    byId('answers').replaceChildren();
+    byId('pick-status').textContent = 'Waiting for ' + game.picker + ' to choose a card';
+    return;
   }
   if (game.finished) {
     byId('final-score').textContent = 'Together you guessed ' + game.score + ' out of 6.';
@@ -178,15 +191,16 @@ function playView(lastGame) {
     const prompt = node('h2', entry.card.text, 'prompt');
     prompt.tabIndex = -1;
     byId('answers').replaceChildren(prompt, answersFor(entry));
+    byId('next-picker').hidden = !game.nextPicker;
+    byId('next-picker').textContent = game.nextPicker === seat
+      ? 'You choose the next card.' : game.nextPicker ? game.nextPicker + ' chooses the next card.' : '';
     byId('next').textContent = game.round === 10 ? 'Finish' : 'Next card';
     if (!lastGame?.revealed) animate(byId('reveal'), 'flip');
     return;
   }
   byId('answers').replaceChildren();
-  byId('browse').hidden = !game.turn;
   byId('waiting').hidden = !game.submitted;
   byId('waiting-label').textContent = 'Waiting for ' + other;
-  answerForm.hidden = game.submitted;
   if (game.submitted) resetForm();
   if (fresh) {
     const prompt = document.querySelector('.question');
@@ -198,7 +212,8 @@ function playView(lastGame) {
       choices('guess', 'Guess ' + other + '’s pick', game.card.choices);
     }
   }
-  byId('privacy-note').textContent = game.partnerSubmitted ? other + ' has answered.' : 'Revealed after both answer.';
+  byId('privacy-note').textContent = game.turn
+    ? 'Your turn to choose. Lock in to send the card.' : other + ' has answered. Lock in to reveal both.';
   if (!game.submitted) updateSubmit();
 }
 
@@ -277,7 +292,7 @@ async function submit(path, data) {
       const current = next.game;
       if (current.finished || current.revealed || data.type !== 'answer') {
         window.scrollTo(0, 0);
-        document.querySelector('#play > :not([hidden]) .prompt')?.focus({ preventScroll: true });
+        document.querySelector('#play > :not([hidden]) :is(.prompt, #pick-status)')?.focus({ preventScroll: true });
       }
     }
   } catch (error) {
@@ -293,11 +308,11 @@ async function submit(path, data) {
 }
 
 function replaceCard(data) {
-  if (busy) return;
+  if (busy || !state.game?.turn) return;
   bank.close();
   const game = state.game;
   const action = { ...data, token: game.token };
-  if (game.submitted || game.partnerSubmitted || answer.value.trim() || answerForm.querySelector('input:checked')) {
+  if (answer.value.trim() || answerForm.querySelector('input:checked')) {
     pendingSwap = action;
     showDialog('swap-dialog');
   } else {
@@ -332,7 +347,7 @@ async function openBank() {
   showDialog('bank-dialog');
   try {
     const { cards } = await request('bank');
-    if (!bank.open || token !== state.game?.token) return;
+    if (!bank.open || !state.game?.turn || token !== state.game.token) return;
     bankCards = cards;
     for (const name of topics) {
       const button = node('button', name);
@@ -409,6 +424,7 @@ byId('copy-key').addEventListener('click', async () => {
 answerForm.addEventListener('input', updateSubmit);
 answerForm.addEventListener('submit', event => {
   event.preventDefault();
+  if (answerForm.hidden) return;
   const text = answer.value.trim();
   if (!text) return;
   const data = { type: 'answer', token: state.game.token, text };
