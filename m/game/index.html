@@ -51,7 +51,7 @@
       <h1 class="sr">S and M</h1>
       <header class="topline">
         <span id="round"></span>
-        <span id="score" hidden></span>
+        <button id="score" type="button" aria-haspopup="dialog" title="See scores and answers" hidden></button>
         <button id="menu" class="icon" aria-label="Game menu" aria-haspopup="dialog">•••</button>
       </header>
       <div id="waiting-for-pick" hidden>
@@ -109,7 +109,7 @@
       <section id="complete" hidden>
         <div class="card">
           <h2 class="prompt" tabindex="-1">Ten cards later.</h2>
-          <p id="final-score"></p>
+          <div id="final-score"></div>
           <img class="signature" src="/unicorn.webp" width="720" height="472" alt="">
         </div>
         <button id="review" class="primary">Revisit our answers</button>

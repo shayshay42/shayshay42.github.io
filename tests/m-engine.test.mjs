@@ -192,6 +192,8 @@ test('existing completed guesses retain their scores and a pending written reply
   assert.doesNotMatch(JSON.stringify(next), /sealed before update/);
   assert.equal(next.maxScore, 2);
   assert.equal(next.score, 1);
+  assert.equal(next.compatibility, 0);
+  assert.equal(next.chemistry, 50);
   assert.deepEqual(next.history[2].card.choices, deck[0].choices);
   assert.equal(next.history[2].answers.M.text, 'earlier M');
   send(game, 'S', 'answer', { text: 'written after update' });
@@ -200,6 +202,8 @@ test('existing completed guesses retain their scores and a pending written reply
   assert.deepEqual(reveal.history[5].answers.M, { text: 'sealed before update' });
   assert.equal(reveal.score, 1);
   assert.equal(reveal.maxScore, 2);
+  assert.equal(reveal.compatibility, 0);
+  assert.equal(reveal.chemistry, 50);
 });
 
 test('a choice card alone requires guessing, even outside a former bonus round', () => {
@@ -224,12 +228,46 @@ test('a choice card alone requires guessing, even outside a former bonus round',
   assert.deepEqual(waiting.history, []);
   assert.equal(waiting.score, 0);
   assert.equal(waiting.maxScore, 0);
+  assert.equal(waiting.compatibility, null);
+  assert.equal(waiting.chemistry, null);
   answer('M', { choice: 3, guess: 0 });
   const revealed = project(game, 'S', cards);
   assert.equal(revealed.score, 2);
   assert.equal(revealed.maxScore, 2);
+  assert.equal(revealed.compatibility, 0);
+  assert.equal(revealed.chemistry, 100);
   assert.equal(revealed.history[0].answers.S.choice, 0);
   assert.throws(() => answer('M', { choice: 1, guess: 3 }), { status: 409 });
+});
+
+test('both players see shared pick and prediction rates only after each reveal', () => {
+  const cards = deck.map(card => ({ ...card, format: 'choice' }));
+  const game = newGame(cards, 'S');
+  const play = (seat, type, fields) => act(game, seat, {
+    type, token: project(game, seat, cards).token, ...fields
+  }, cards);
+  const check = (compatibility, chemistry) => {
+    for (const seat of ['S', 'M']) {
+      const state = project(game, seat, cards);
+      assert.equal(state.compatibility, compatibility);
+      assert.equal(state.chemistry, chemistry);
+    }
+  };
+  check(null, null);
+  play('S', 'answer', { choice: 0, guess: 3 });
+  play('M', 'answer', { choice: 0, guess: 2 });
+  check(100, 0);
+  play('M', 'next');
+  play('M', 'answer', { choice: 1, guess: 0 });
+  check(100, 0);
+  play('S', 'next');
+  play('S', 'answer', { choice: 0, guess: 2 });
+  check(50, 25);
+  play('S', 'next');
+  play('M', 'next');
+  play('S', 'answer', { choice: 2, guess: 2 });
+  play('M', 'answer', { choice: 2, guess: 3 });
+  check(67, 33); // Two matching picks in three rounds, two correct guesses out of six.
 });
 
 test('all ten written rounds survive serialization and never ask for guesses', () => {
@@ -266,6 +304,8 @@ test('all ten written rounds survive serialization and never ask for guesses', (
     assert.equal(result.finished, true);
     assert.equal(result.score, 0);
     assert.equal(result.maxScore, 0);
+    assert.equal(result.compatibility, null);
+    assert.equal(result.chemistry, null);
     assert.equal(result.history.length, 10);
     reject(game, seat, 409, 'next');
   }

@@ -10,6 +10,22 @@ const stage = process.env.M_GAME_STAGE;
 const code = randomUUID();
 let base;
 
+// Each seat supplies [pick, guess]. Written rounds leave the cumulative scores unchanged.
+const quiz = {
+  1: { S: [0, 1], M: [1, 1], tagline: 'Opposites attract.', hits: 1, compatibility: 0, chemistry: 50 },
+  2: { S: [1, 3], M: [1, 0], tagline: 'Same wavelength.', hits: 1, compatibility: 50, chemistry: 25 },
+  4: { S: [0, 3], M: [3, 0], tagline: 'You know each other too well.', hits: 3, compatibility: 33, chemistry: 50 }
+};
+
+async function checkScores(container, expected) {
+  if (!expected) return assert.ok(await container.isHidden());
+  for (const name of ['compatibility', 'chemistry']) {
+    const value = container.locator('.' + name + ' strong');
+    await value.waitFor();
+    assert.equal(await value.innerText(), expected[name] + '%');
+  }
+}
+
 async function state(page) {
   return page.evaluate(async () => (await fetch('/api/state', { headers: { 'X-M-Turns': '1' } })).json());
 }
@@ -48,10 +64,10 @@ async function respond(page, number) {
     assert.ok(await page.locator('#answer').isHidden());
     assert.equal(await page.locator('#choice-options .option:visible').count(), 4);
     assert.equal(await page.locator('#guess-options .option:visible').count(), 4);
-    await page.locator('#choice-options .option').nth(seat === 'S' ? 0 : 1).click();
+    const [pick, guess] = quiz[number][seat];
+    await page.locator('#choice-options .option').nth(pick).click();
     assert.ok(await submit.isDisabled(), 'A guess is required too');
-    // Only S guesses correctly, regardless of which player picked the card.
-    await page.locator('#guess-options .option').nth(1).click();
+    await page.locator('#guess-options .option').nth(guess).click();
   } else {
     assert.equal(game.card.choices, null);
     assert.ok(await page.locator('#predictions').isHidden());
@@ -170,11 +186,16 @@ test('the two seats alternate private card selection, lock answers and retain hi
     await m.reload();
 
     let scored = 0;
+    let expected;
     for (let round = 1; round <= 10; round++) {
       const [picker, partner] = round % 2 ? [s, m] : [m, s];
-      if ([3, 6, 9].includes(round)) await chooseFrom(picker, 'hinge');
+      const result = quiz[round];
+      if (result && round > 1) await chooseFrom(picker, 'choice');
+      if (!result && ([3, 6, 9].includes(round) || await picker.locator('#predictions').isVisible())) {
+        await chooseFrom(picker, 'hinge');
+      }
       const { seat, game } = await state(picker);
-      if ([3, 6, 9].includes(round)) assert.equal(game.bonus, false, 'Written cards never require guesses');
+      assert.equal(game.bonus, Boolean(result), 'Only multiple-choice cards require guesses');
       assert.equal(game.round, round);
       assert.equal(game.picker, seat);
       assert.equal(game.turn, true);
@@ -204,27 +225,42 @@ test('the two seats alternate private card selection, lock answers and retain hi
       for (const page of [s, m]) {
         assert.equal(await page.locator('.question').textContent(), game.card.text);
         assert.equal(await page.locator('#shuffle:visible, #browse:visible').count(), 0);
+        await checkScores(page.locator('#score'), expected);
       }
       await respond(partner, round);
       await partner.locator('#reveal').waitFor();
       await sync(picker);
       await picker.locator('#reveal').waitFor();
       const reveal = picker.locator('#answers');
-      if (game.bonus) {
+      if (result) {
         scored++;
+        expected = result;
         const selected = await reveal.locator('.picked-answer').allTextContents();
-        assert.deepEqual(selected.sort(), game.card.choices.slice(0, 2).sort());
+        assert.deepEqual(selected.sort(), [result.S, result.M].map(([pick]) => game.card.choices[pick]).sort());
         assert.equal(await reveal.locator('.choice-line').count(), 2);
       } else {
-        assert.equal(await reveal.locator('.choice-line, .round-points').count(), 0);
+        assert.equal(await reveal.locator('.choice-line').count(), 0);
         const text = await reveal.innerText();
         assert.ok(text.includes('Private test answer S ' + round));
         assert.ok(text.includes('Private test answer M ' + round));
       }
       const revealed = (await state(picker)).game;
-      assert.equal(revealed.score, scored);
+      assert.equal(revealed.score, expected.hits);
       assert.equal(revealed.maxScore, 2 * scored);
-      assert.ok((await picker.locator('#score').innerText()).includes(scored + ' / ' + 2 * scored));
+      for (const page of [s, m]) {
+        await checkScores(page.locator('#score'), expected);
+        const summary = page.locator('#answers .round-result');
+        if (result) assert.equal(await summary.locator('strong').innerText(), result.tagline);
+        else assert.equal(await summary.count(), 0);
+      }
+      if (round === 4) {
+        await m.locator('#score').click();
+        const history = m.locator('#past');
+        await checkScores(history, expected);
+        assert.equal(await history.locator('.compatibility small').innerText(), '1 of 3 picks matched');
+        assert.equal(await history.locator('.chemistry small').innerText(), '3 of 6 guesses right');
+        await m.keyboard.press('Escape');
+      }
       if (round < 10) {
         assert.match(await partner.locator('#next-picker').innerText(), /You choose/);
         assert.match(await picker.locator('#next-picker').innerText(), new RegExp('^' + (seat === 'S' ? 'M' : 'S') + ' chooses'));
@@ -240,11 +276,19 @@ test('the two seats alternate private card selection, lock answers and retain hi
       await m.locator('#reveal').waitFor({state: 'hidden'});
     }
     await Promise.all([s.locator('#complete').waitFor(), m.locator('#complete').waitFor()]);
-    assert.equal((await state(s)).game.score, scored);
+    assert.equal((await state(s)).game.score, expected.hits);
+    for (const page of [s, m]) {
+      assert.ok(await page.locator('#score').isHidden());
+      await checkScores(page.locator('#final-score'), expected);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    }
     await m.reload();
+    await checkScores(m.locator('#final-score'), expected);
     await m.locator('#review').click();
     assert.equal(await m.locator('#past details').count(), 10);
     assert.equal(await m.locator('#past .picked-answer').count(), 2 * scored);
+    assert.deepEqual(await m.locator('#past .round-result strong').allTextContents(),
+      Object.values(quiz).map(result => result.tagline));
     await m.keyboard.press('Escape');
 
     await unlock(replacement);
@@ -256,6 +300,7 @@ test('the two seats alternate private card selection, lock answers and retain hi
     await replacement.locator('#continue').click();
     assert.equal((await state(s)).phase, 'locked');
     assert.equal((await state(replacement)).game.history.length, 10);
+    await checkScores(replacement.locator('#final-score'), expected);
     await replacement.locator('#menu').click();
     await replacement.locator('#logout').click();
     await replacement.locator('#code').waitFor();

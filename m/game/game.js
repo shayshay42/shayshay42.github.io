@@ -126,9 +126,33 @@ function updateSubmit() {
   byId('submit').disabled = busy || !valid;
 }
 
+function scoresFor(game, detailed = false) {
+  const scores = node('span', '', 'scores');
+  function metric(label, percent, detail) {
+    const item = node('span', '', label.toLowerCase());
+    item.append(node('span', label), node('strong', percent + '%'));
+    if (detailed) item.append(node('small', detail));
+    scores.append(item);
+  }
+  const rounds = game.maxScore / 2;
+  const picks = rounds === 1 ? (game.matches ? 'Same pick' : 'Different picks')
+    : game.matches + ' of ' + rounds + ' picks matched';
+  metric('Compatibility', game.compatibility, picks);
+  metric('Chemistry', game.chemistry, game.score + ' of ' + game.maxScore + ' guesses right');
+  return scores;
+}
+
 function answersFor(entry) {
   const fragment = document.createDocumentFragment();
   const values = entry.card.choices;
+  if (values) {
+    const message = entry.points === 2 ? 'You know each other too well.'
+      : entry.matched ? 'Same wavelength.' : 'Opposites attract.';
+    const result = node('p', '', 'round-result');
+    result.append(node('strong', message),
+      (entry.matched ? 'Same pick' : 'Different picks') + ' · ' + entry.points + ' of 2 guesses right');
+    fragment.append(result);
+  }
   for (const seat of [state.seat, state.seat === 'S' ? 'M' : 'S']) {
     const reply = entry.answers[seat];
     const section = node('section', '', 'response');
@@ -142,12 +166,9 @@ function answersFor(entry) {
       const other = seat === 'S' ? 'M' : 'S';
       const hit = reply.guess === entry.answers[other].choice;
       const note = name + ' guessed “' + values[reply.guess] + '”';
-      section.append(node('p', note + (hit ? ' · Correct +1' : ' · Missed'), 'choice-line'));
+      section.append(node('p', note + (hit ? ' · Correct' : ' · Missed'), 'choice-line'));
     }
     fragment.append(section);
-  }
-  if (values) {
-    fragment.append(node('p', entry.points + ' of 2 guesses right', 'round-points'));
   }
   return fragment;
 }
@@ -167,8 +188,9 @@ function playView(lastGame) {
   byId('menu-title').textContent = 'Playing as ' + seat;
   byId('history').disabled = !game.history.length;
   byId('round').textContent = 'Card ' + game.round + ' / 10';
-  byId('score').hidden = !game.maxScore;
-  byId('score').textContent = game.maxScore ? game.score + ' / ' + game.maxScore + ' correct' : '';
+  const score = byId('score');
+  score.hidden = !game.maxScore || game.finished;
+  if (!score.hidden) score.replaceChildren(scoresFor(game));
   byId('waiting-for-pick').hidden = !game.waitingForPick;
   byId('current').hidden = !current;
   byId('complete').hidden = !game.finished;
@@ -197,9 +219,7 @@ function playView(lastGame) {
     return;
   }
   if (game.finished) {
-    byId('final-score').textContent = game.maxScore
-      ? 'Together you guessed ' + game.score + ' out of ' + game.maxScore + '.'
-      : 'Ten stories from each of you.';
+    byId('final-score').replaceChildren(game.maxScore ? scoresFor(game, true) : 'Ten stories from each of you.');
     return;
   }
   if (revealed) {
@@ -453,6 +473,7 @@ function openHistory() {
     return item;
   });
   byId('past').replaceChildren(...cards);
+  if (state.game.maxScore) byId('past').prepend(scoresFor(state.game, true));
   showDialog('history-dialog');
   byId('past').scrollTop = 0;
 }
@@ -534,6 +555,7 @@ byId('replace').addEventListener('click', () => {
 });
 byId('next').addEventListener('click', () => submit('play', { type: 'next', token: state.game.token }));
 byId('menu').addEventListener('click', () => showDialog('menu-dialog'));
+byId('score').addEventListener('click', openHistory);
 byId('history').addEventListener('click', openHistory);
 byId('review').addEventListener('click', openHistory);
 byId('new-key').addEventListener('click', () => showDialog('key-dialog'));

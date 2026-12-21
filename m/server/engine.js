@@ -95,6 +95,7 @@ function revealedRound(entry, index, deck) {
     round: index + 1,
     card: cardFor(deck, entry.id, predicted),
     answers: predicted ? entry.answers : { S: { text: S.text }, M: { text: M.text } },
+    matched: predicted ? S.choice === M.choice : null,
     points: predicted ? Number(S.guess === M.choice) + Number(M.guess === S.choice) : 0
   };
 }
@@ -105,6 +106,10 @@ export function project(game, seat, deck) {
   // Only completed rounds through this seat's cursor belong in the response.
   const history = game.rounds.slice(0, revealed ? number : number - 1)
     .map((entry, index) => revealedRound(entry, index, deck));
+  const predictions = history.filter(entry => entry.matched !== null);
+  const matches = predictions.filter(entry => entry.matched).length;
+  const score = predictions.reduce((sum, entry) => sum + entry.points, 0);
+  const maxScore = predictions.length * 2;
   const card = waitingForPick ? null : cardFor(deck, round.id);
   return {
     round: number,
@@ -115,8 +120,11 @@ export function project(game, seat, deck) {
     waitingForPick,
     turn,
     bonus: Boolean(card?.choices),
-    score: history.reduce((sum, entry) => sum + entry.points, 0),
-    maxScore: history.filter(entry => entry.card.choices).length * 2,
+    matches,
+    score,
+    maxScore,
+    compatibility: predictions.length ? Math.round(100 * matches / predictions.length) : null,
+    chemistry: maxScore ? Math.round(100 * score / maxScore) : null,
     submitted: Boolean(round.answers[seat]),
     partnerSubmitted: Boolean(round.answers[otherSeat(seat)]),
     revealed,

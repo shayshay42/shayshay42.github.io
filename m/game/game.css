@@ -151,8 +151,25 @@ button:active:enabled { transform: translateY(1px); }
   gap: 12px;
 }
 .topline { margin-bottom: 12px; color: var(--soft); font-size: 14px; font-variant-numeric: tabular-nums; }
-#round { color: var(--ink); font-weight: 600; }
-#score { margin-left: auto; }
+#round { color: var(--ink); font-weight: 600; white-space: nowrap; }
+#score { margin-left: auto; border-radius: 8px; }
+.scores {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  text-align: center;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+.scores > span { display: grid; align-content: start; padding-inline: 6px; }
+.scores > span + span { border-left: 1px solid var(--rule); }
+.scores strong { color: var(--red); font-size: 27px; letter-spacing: -.035em; }
+.scores small { font-size: 13px; font-weight: 400; color: var(--soft); text-wrap: balance; }
+#score .scores { font-size: 12px; font-weight: 500; color: var(--soft); }
+#score strong { font-size: 16px; }
+#past .scores { margin: 4px 0 22px; }
 #menu { margin-right: -10px; color: var(--ink); letter-spacing: 2px; font-size: 13px; }
 .card-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0 18px; }
 .card-actions button, #bank-shuffle { min-height: 48px; border-radius: 12px; font-size: 15px; font-weight: 600; }
@@ -190,17 +207,27 @@ legend { padding: 0; font-weight: 600; }
 #notice { text-align: center; }
 
 #reveal .prompt { margin: 26px 0; color: var(--red); text-align: center; }
+.round-result {
+  color: var(--soft);
+  font-size: 14px;
+  text-align: center;
+  padding: 16px 8px;
+  background: var(--paper);
+  border-radius: 16px;
+}
+.round-result strong { display: block; font-size: 18px; color: var(--ink); margin-bottom: 3px; }
+.round-result + .response { border-top: 0; }
 .response { padding-block: 16px; border-top: 1px solid var(--rule); }
 .response h3 { color: var(--red); font-size: 15px; font-weight: 700; margin-bottom: 5px; }
 .answer-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .picked-answer { font-size: 19px; font-weight: 600; line-height: 1.35; }
 .picked-answer + .answer-text { margin-top: 6px; }
 .choice-line { font-size: 14px; color: var(--soft); margin-top: 8px; line-height: 1.5; }
-.round-points { color: var(--red); font-weight: 600; font-size: 15px; }
 #next-picker { color: var(--soft); text-align: center; margin-top: 18px; font-size: 15px; }
 #next-picker:not([hidden]) + #next { margin-top: 10px; }
 #next, #review { width: 100%; margin-top: 20px; }
-#final-score { margin-top: 10px; font-size: 16px; }
+#complete .card:has(.scores) { padding-bottom: max(56px, 16%); }
+#final-score { margin-top: 16px; font-size: 16px; width: 100%; }
 
 dialog {
   color: var(--ink);
@@ -272,13 +299,14 @@ button.bank-card:disabled { opacity: 1; color: var(--soft); background: white; b
 details { border-top: 1px solid var(--rule); }
 details summary { cursor: pointer; padding: 15px 2px; font-weight: 600; }
 details[open] summary { color: var(--red); }
-details .round-points { margin-bottom: 14px; }
 @media (max-width: 550px) {
   .sheet { width: 100%; max-width: none; margin: auto 0 0; border: 0; border-radius: 24px 24px 0 0; height: min(86dvh, 740px); }
   .scroll { padding-bottom: max(24px, env(safe-area-inset-bottom)); }
 }
 @media (max-width: 355px) {
   #room { width: calc(100% - 28px); }
+  .topline { gap: 6px; font-size: 13px; }
+  #score .scores > span { padding-inline: 4px; }
   .primary { padding-inline: 17px; }
   .prompt { font-size: 17px; }
   dialog { padding-inline: 18px; }
