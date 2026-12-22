@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { act, bank, enableTurns, newGame, project } from './engine.js';
+import { maxPcmBytes, wav } from '../game/wav.js';
 import deck from './deck.json';
 
 const players = ['S', 'M'];
@@ -8,7 +9,7 @@ const week = 7 * 86400;
 const deviceLifetime = 180 * 86400;
 const gateLifetime = 600;
 const postRoutes = new Set(['unlock', 'claim', 'recover', 'logout', 'key', 'play', 'delete']);
-const getRoutes = new Set(['state', 'bank']);
+const getRoutes = new Set(['state', 'bank', 'media']);
 const hash = value => createHash('sha256').update(value).digest('hex');
 const secret = () => randomBytes(32).toString('base64url');
 
@@ -41,6 +42,9 @@ export class PairRoom extends DurableObject {
       );
       CREATE TABLE IF NOT EXISTS attempts (
         client TEXT PRIMARY KEY, failures INTEGER NOT NULL, until_time INTEGER NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS media (
+        id TEXT PRIMARY KEY, content BLOB NOT NULL
       );
     `);
   }
@@ -98,6 +102,7 @@ export class PairRoom extends DurableObject {
       if (route === 'delete') {
         if (!seat || body.confirm !== true) fail(403, 'Confirm deletion first.');
         this.ctx.storage.kv.delete('game');
+        this.sql.exec('DELETE FROM media');
         this.sql.exec('DELETE FROM devices');
       } else {
         this.sql.exec('UPDATE devices SET session = NULL, expires = 0 WHERE device = ?', hash(device));
@@ -145,8 +150,21 @@ export class PairRoom extends DurableObject {
       if (!project(game, seat, deck).turn) fail(403, 'Browse on your next turn.');
       return { data: { cards: bank(game, seat, deck, body.fullBank) } };
     }
+    if (route === 'media') {
+      // Both players know the round token. Only their revealed history grants access.
+      const entry = project(game, seat, deck).history.find(item =>
+        players.some(player => item.answers[player].media === body.mediaId));
+      if (!entry) fail(404, 'That reply is unavailable.');
+      const row = this.sql.exec('SELECT content FROM media WHERE id = ?', body.mediaId).toArray()[0];
+      if (!row) fail(404, 'That reply is unavailable.');
+      return { content: row.content, format: entry.card.format };
+    }
     if (route === 'play') {
-      act(game, seat, body, deck);
+      const media = act(game, seat, body, deck);
+      if (media) {
+        const bytes = media.sound ? wav(media.sound) : new TextEncoder().encode(JSON.stringify(media.drawing));
+        this.sql.exec('INSERT INTO media VALUES (?, ?)', media.id, bytes.buffer);
+      }
       this.ctx.storage.kv.put('game', game);
     }
     return {
@@ -168,7 +186,7 @@ function addCookie(headers, name, value, lifetime) {
     '; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=' + lifetime);
 }
 
-async function readBody(request) {
+async function readBody(request, limit) {
   if (request.headers.get('content-type')?.split(';')[0] !== 'application/json') {
     fail(415, 'Send a JSON request.');
   }
@@ -177,7 +195,7 @@ async function readBody(request) {
   if (request.body) {
     for await (const chunk of request.body) {
       size += chunk.byteLength;
-      if (size > 8192) fail(413, 'Request too long.');
+      if (size > limit) fail(413, 'Request too long.');
       bytes.push(chunk);
     }
   }
@@ -188,19 +206,41 @@ async function readBody(request) {
   fail(400, 'Invalid request.');
 }
 
+function mediaResponse({ content, format }, range) {
+  if (format === 'draw') return new Response(content, { headers: { 'Content-Type': 'application/json' } });
+  const headers = new Headers({ 'Content-Type': 'audio/wav', 'Accept-Ranges': 'bytes' });
+  // Mobile audio players can request just the WAV header or seek within a clip.
+  const match = /^bytes=(\d*)-(\d*)$/.exec(range || '');
+  if (!match || (!match[1] && !match[2])) return new Response(content, { headers });
+  const size = content.byteLength;
+  const start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
+  const end = match[1] && match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+  if (start > end) {
+    headers.set('Content-Range', 'bytes */' + size);
+    return new Response(null, { status: 416, headers });
+  }
+  headers.set('Content-Range', 'bytes ' + start + '-' + end + '/' + size);
+  return new Response(content.slice(start, end + 1), { status: 206, headers });
+}
+
 async function api(request, env, url) {
-  const route = url.pathname.slice('/api/'.length);
+  const path = url.pathname.slice('/api/'.length);
+  const mediaId = /^media\/([a-f0-9]{32}-[SM])$/.exec(path)?.[1];
+  const route = mediaId ? 'media' : path;
+  if (route === 'media' && !mediaId) fail(404, 'That reply is unavailable.');
   if (!postRoutes.has(route) && !getRoutes.has(route)) fail(404, 'Unknown action.');
   if (request.method !== (postRoutes.has(route) ? 'POST' : 'GET')) fail(405, 'Invalid method.');
   if (request.method === 'POST' && request.headers.get('Origin') !== url.origin) {
     fail(403, 'Use this game’s own page.');
   }
-  const body = request.method === 'POST' ? await readBody(request) : {
-    fullBank: request.headers.get('X-M-Bank') === '2'
+  const limit = 8192 + (route === 'play' ? 4 * Math.ceil(maxPcmBytes / 3) : 0);
+  const body = request.method === 'POST' ? await readBody(request, limit) : {
+    mediaId, fullBank: request.headers.get('X-M-Bank') === '2'
   };
   const client = hash(request.headers.get('CF-Connecting-IP') || 'local');
   const room = env.ROOM.getByName('pair');
   const result = await room.handle(route, body, readCookie(request, 'device'), readCookie(request, 'session'), client);
+  if (result.content) return mediaResponse(result, request.headers.get('Range'));
   // Tabs opened before the turn-based client expect a card object even while waiting.
   const game = result.data.game;
   if (game?.waitingForPick && !request.headers.has('X-M-Turns')) {
@@ -236,7 +276,7 @@ export default {
     response.headers.set('X-Content-Type-Options', 'nosniff');
     response.headers.set('Referrer-Policy', 'no-referrer');
     response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
-    response.headers.set('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'");
+    response.headers.set('Content-Security-Policy', "default-src 'self'; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'");
     return response;
   }
 };

@@ -1,3 +1,6 @@
+import { Buffer } from 'node:buffer';
+import { maxPcmBytes, sampleRate } from '../game/wav.js';
+
 const totalRounds = 10;
 const depth = { 'Little things': 1, 'Growing up': 1, Stories: 2, 'Getting closer': 3, Us: 3 };
 
@@ -82,7 +85,7 @@ function cardFor(deck, id, completedPrediction = false) {
   const card = deck.find(item => item.id === id);
   if (!card) fail(500, 'This card is unavailable.');
   return {
-    id, topic: card.topic, text: card.text,
+    id, topic: card.topic, text: card.text, format: card.format || 'text',
     choices: card.format === 'choice' || completedPrediction ? card.choices : null
   };
 }
@@ -91,10 +94,12 @@ function revealedRound(entry, index, deck) {
   const { S, M } = entry.answers;
   // Keep already revealed predictions. A half-finished old bonus becomes written-only.
   const predicted = [S, M].every(reply => validChoice(reply.choice) && validChoice(reply.guess));
+  const card = cardFor(deck, entry.id, predicted);
   return {
     round: index + 1,
-    card: cardFor(deck, entry.id, predicted),
-    answers: predicted ? entry.answers : { S: { text: S.text }, M: { text: M.text } },
+    card,
+    answers: predicted || card.format === 'draw' || card.format === 'sound'
+      ? entry.answers : { S: { text: S.text }, M: { text: M.text } },
     matched: predicted ? S.choice === M.choice : null,
     points: predicted ? Number(S.guess === M.choice) + Number(M.guess === S.choice) : 0
   };
@@ -152,7 +157,7 @@ export function bank(game, seat, deck, fullBank = false) {
   const played = new Set(game.rounds.map(entry => entry.id));
   return deck.map(({ id, topic, text, source, format }) => ({
     id, topic, text,
-    source: format === 'choice' ? 'choice' : source === 'pdf' || source === 'hinge' ? source : 'other',
+    source: format || (source === 'pdf' || source === 'hinge' ? source : 'other'),
     status: id === round.id ? 'current' : played.has(id) ? 'played' : 'available'
   }));
 }
@@ -180,8 +185,41 @@ function validChoice(value) {
   return Number.isInteger(value) && value >= 0 && value < 4;
 }
 
-function answerFor(card, action) {
+function validDrawing(strokes) {
+  if (!Array.isArray(strokes) || !strokes.length || strokes.length > 128) return false;
+  let points = 0;
+  for (const stroke of strokes) {
+    if (!Array.isArray(stroke) || !stroke.length || stroke.length % 2) return false;
+    points += stroke.length / 2;
+    if (points > 5000 || !stroke.every((n, i) => Number.isInteger(n) && n >= 0 && n <= (i % 2 ? 540 : 900))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function answerFor(card, action, turn) {
   const { choice = null, guess = null } = action;
+  if (action.drawing !== undefined || action.sound !== undefined) {
+    if (action.text !== undefined || choice !== null || guess !== null || action.describe) {
+      fail(400, 'Send one answer at a time.');
+    }
+    if (card.format === 'draw' && action.sound === undefined && validDrawing(action.drawing)) {
+      return { drawing: action.drawing };
+    }
+    if (card.format === 'sound' && action.drawing === undefined && typeof action.sound === 'string') {
+      const sound = Buffer.from(action.sound, 'base64');
+      if (sound.length % 2 === 0 && sound.length >= sampleRate / 2 &&
+          sound.length <= maxPcmBytes && sound.toString('base64') === action.sound) {
+        return { sound };
+      }
+    }
+    fail(400, 'Invalid media for this card. Please try again.');
+  }
+  // Only the responder can be stuck on a locked card without the right input device.
+  if ((card.format === 'draw' || card.format === 'sound') && (turn || action.describe !== true)) {
+    fail(400, 'Refresh to use the drawing or sound controls for this card.');
+  }
   if (card.choices) {
     if (!validChoice(choice) || !validChoice(guess)) fail(400, 'Choose your answer and make a guess.');
     return { text: '', choice, guess };
@@ -205,7 +243,14 @@ export function act(game, seat, action, deck) {
   if (revealed) fail(409, 'This card has already been revealed.');
   if (action.type === 'answer') {
     if (round.answers[seat]) fail(409, 'Your answer has already been submitted.');
-    round.answers[seat] = answerFor(cardFor(deck, round.id), action);
+    const answer = answerFor(cardFor(deck, round.id), action, turn);
+    if (answer.drawing || answer.sound) {
+      // Persist the payload separately so neither polling nor game history carries the bytes.
+      const media = round.token + '-' + seat;
+      round.answers[seat] = { media };
+      return { id: media, ...answer };
+    }
+    round.answers[seat] = answer;
     return;
   }
   if (action.type !== 'choose' && action.type !== 'shuffle') fail(400, 'Unknown action.');

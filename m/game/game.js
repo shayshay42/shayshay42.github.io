@@ -1,3 +1,6 @@
+import { drawingEditor, renderDrawing } from './draw.js';
+import { soundEditor } from './sound.js';
+
 const byId = id => document.getElementById(id);
 const answer = byId('answer');
 const answerForm = byId('answer-form');
@@ -14,6 +17,7 @@ let source = 'all';
 let topic = topics[0];
 let pendingSwap;
 let previousDraft = '';
+let editor;
 let disconnected = false;
 let pageActive = true;
 
@@ -43,6 +47,7 @@ function notify(message) {
 }
 
 function showDialog(id) {
+  pauseMedia();
   clearNotice();
   const dialog = byId(id);
   document.querySelectorAll('dialog[open]').forEach(open => open.close());
@@ -71,6 +76,9 @@ async function request(path, data) {
 }
 
 function resetForm() {
+  editor?.destroy();
+  editor = undefined;
+  for (const id of ['draw-editor', 'sound-editor', 'use-text', 'use-media']) byId(id).hidden = true;
   answerForm.reset();
   previousDraft = '';
   byId('draft').hidden = true;
@@ -80,6 +88,7 @@ function resetForm() {
 }
 
 function clearPrivateView() {
+  pauseMedia();
   document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
   resetForm();
   bankCards = [];
@@ -119,11 +128,70 @@ function choices(field, heading, values) {
   byId(field + '-options').replaceChildren(node('legend', heading), options);
 }
 
+function pauseMedia() {
+  editor?.pause?.();
+  document.querySelectorAll('audio').forEach(player => player.pause());
+}
+
+function setAnswerMode(describe = false) {
+  const { card, bonus } = state.game;
+  const drawing = card.format === 'draw';
+  const writing = !bonus && (!editor || describe);
+  answer.hidden = answer.disabled = !writing;
+  answer.required = writing;
+  answer.placeholder = describe ? 'Describe your answer…' : 'Your answer…';
+  if (!editor) return;
+  if (describe) editor.pause?.();
+  byId('draw-editor').hidden = !drawing || describe;
+  byId('sound-editor').hidden = drawing || describe;
+  byId('use-text').hidden = state.game.turn || describe;
+  byId('use-text').textContent = drawing ? 'Can’t draw? Describe it' : 'Can’t record? Describe it';
+  byId('use-media').hidden = !describe;
+  byId('use-media').textContent = drawing ? 'Back to drawing' : 'Back to recording';
+}
+
+function draftAnswer() {
+  if (state.game.bonus) {
+    const { choice, guess } = answerForm.elements;
+    return choice.value && guess.value ? { choice: Number(choice.value), guess: Number(guess.value) } : null;
+  }
+  if (editor && answer.hidden) return editor.value();
+  const text = answer.value.trim();
+  if (!text) return null;
+  return editor ? { text, describe: true } : { text };
+}
+
 function updateSubmit() {
-  const valid = state.game.bonus
-    ? answerForm.elements.choice.value && answerForm.elements.guess.value
-    : answer.value.trim();
-  byId('submit').disabled = busy || !valid;
+  byId('submit').disabled = busy || !draftAnswer();
+}
+
+function mediaReply(id, format, owner) {
+  const path = 'media/' + id;
+  const container = node('div');
+  const retry = node('button', 'Couldn’t load this reply. Try again', 'plain');
+  retry.type = 'button';
+  retry.addEventListener('click', load);
+  async function load() {
+    if (format === 'sound') {
+      const player = node('audio');
+      player.setAttribute('aria-label', owner + ' recording');
+      player.controls = true;
+      player.preload = 'none';
+      player.addEventListener('error', () => container.replaceChildren(retry));
+      player.src = '/api/' + path;
+      container.replaceChildren(player);
+      return;
+    }
+    container.replaceChildren(node('p', 'Loading drawing…', 'choice-line'));
+    try {
+      const strokes = await request(path);
+      container.replaceChildren(renderDrawing(strokes, owner + ' drawing'));
+    } catch {
+      container.replaceChildren(retry);
+    }
+  }
+  load();
+  return container;
 }
 
 function scoresFor(game, detailed = false) {
@@ -158,6 +226,7 @@ function answersFor(entry) {
     const section = node('section', '', 'response');
     const name = seat === state.seat ? 'You' : seat;
     section.append(node('h3', name));
+    if (reply.media) section.append(mediaReply(reply.media, entry.card.format, seat === state.seat ? 'Your' : seat + '’s'));
     if (values && Number.isInteger(reply.choice)) {
       section.append(node('p', values[reply.choice], 'answer-text picked-answer'));
     }
@@ -205,7 +274,7 @@ function playView(lastGame) {
     byId('cards').replaceChildren();
   }
   if (fresh || !current) {
-    const draft = lastGame?.round === game.round && current && !game.submitted && !game.bonus ? answer.value : '';
+    const draft = lastGame?.round === game.round && current && !game.submitted && game.card.format === 'text' ? answer.value : '';
     resetForm();
     if (draft.trim()) {
       previousDraft = draft;
@@ -219,6 +288,7 @@ function playView(lastGame) {
     return;
   }
   if (game.finished) {
+    byId('answers').replaceChildren();
     byId('final-score').replaceChildren(game.maxScore ? scoresFor(game, true) : 'Ten stories from each of you.');
     return;
   }
@@ -243,16 +313,21 @@ function playView(lastGame) {
     prompt.textContent = game.card.text;
     animate(byId('face'), 'deal');
     byId('predictions').hidden = !game.bonus;
-    answer.hidden = game.bonus;
-    answer.disabled = game.bonus;
-    answer.required = !game.bonus;
-    if (game.bonus && !game.submitted) {
-      choices('choice', 'Your pick', game.card.choices);
-      choices('guess', 'Guess ' + other + '’s pick', game.card.choices);
+    if (!game.submitted) {
+      if (game.bonus) {
+        choices('choice', 'Your pick', game.card.choices);
+        choices('guess', 'Guess ' + other + '’s pick', game.card.choices);
+      } else if (game.card.format === 'draw') {
+        editor = drawingEditor(byId('draw-editor'), updateSubmit);
+      } else if (game.card.format === 'sound') {
+        editor = soundEditor(byId('sound-editor'), updateSubmit);
+      }
+      setAnswerMode();
     }
   }
   byId('privacy-note').textContent = game.turn
-    ? 'Your turn to choose. Lock in to send the card.' : other + ' has answered. Lock in to reveal both.';
+    ? editor ? 'Lock in to send the card. Replies stay hidden until you both answer.' : 'Your turn to choose. Lock in to send the card.'
+    : other + ' has answered. Lock in to reveal both.';
   if (!game.submitted) updateSubmit();
 }
 
@@ -278,6 +353,7 @@ function display(next) {
 }
 
 function conceal() {
+  pauseMedia();
   // Invalidate any read begun before this document was backgrounded or cached.
   revision++;
   document.body.classList.add('checking');
@@ -317,6 +393,8 @@ async function refresh() {
 async function submit(path, data) {
   if (busy) return;
   busy = true;
+  pauseMedia();
+  answerForm.inert = true;
   revision++;
   clearNotice();
   byId('room').setAttribute('aria-busy', 'true');
@@ -340,6 +418,7 @@ async function submit(path, data) {
     recheck = error.status === 409 || !error.status;
   } finally {
     busy = false;
+    answerForm.inert = false;
     byId('room').removeAttribute('aria-busy');
     if (state?.phase === 'play' && !answerForm.hidden && !state.game.revealed && !state.game.finished) updateSubmit();
     if (recheck || document.body.classList.contains('checking')) refresh();
@@ -350,7 +429,7 @@ function replaceCard(data) {
   if (busy || !state.game?.turn) return;
   const game = state.game;
   const action = { ...data, token: game.token };
-  if (answer.value.trim() || answerForm.querySelector('input:checked')) {
+  if (editor?.dirty() || answer.value.trim() || answerForm.querySelector('input:checked')) {
     pendingSwap = action;
     showDialog('swap-dialog');
   } else {
@@ -381,7 +460,9 @@ function renderBank() {
     button.dataset.status = card.status;
     button.disabled = card.status !== 'available';
     let label = card.topic;
-    if (card.source === 'choice' && source !== 'choice') label += ' · Multiple choice';
+    if (['choice', 'draw', 'sound'].includes(card.source) && source !== card.source) {
+      label += ' · ' + byId('source-' + card.source).textContent;
+    }
     if (card.status === 'played') label += ' · Played';
     if (card.status === 'current') label += ' · Current card';
     button.append(node('span', label, 'bank-topic'), card.text);
@@ -422,6 +503,8 @@ byId('sources').addEventListener('keydown', event => {
   switch (event.key) {
     case 'ArrowRight': next = sourceTabs[(index + 1) % sourceTabs.length]; break;
     case 'ArrowLeft': next = sourceTabs[(index - 1 + sourceTabs.length) % sourceTabs.length]; break;
+    case 'ArrowUp':
+    case 'ArrowDown': next = sourceTabs[(index + 3) % sourceTabs.length]; break;
     case 'Home': next = sourceTabs[0]; break;
     case 'End': next = sourceTabs.at(-1); break;
     default: return;
@@ -469,7 +552,13 @@ async function openBank() {
 function openHistory() {
   const cards = state.game.history.map(entry => {
     const item = node('details');
-    item.append(node('summary', entry.card.text), answersFor(entry));
+    item.append(node('summary', entry.card.text));
+    if (entry.answers.S.media || entry.answers.M.media) {
+      item.addEventListener('toggle', () => {
+        if (item.open && !item.querySelector('.response')) item.append(answersFor(entry));
+        if (!item.open) item.querySelectorAll('audio').forEach(player => player.pause());
+      });
+    } else item.append(answersFor(entry));
     return item;
   });
   byId('past').replaceChildren(...cards);
@@ -519,20 +608,30 @@ byId('copy-key').addEventListener('click', async () => {
     notify('Copy the selected key to keep it.');
   }
 });
+document.addEventListener('play', event => {
+  for (const player of document.querySelectorAll('audio')) {
+    if (player !== event.target) player.pause();
+  }
+}, true);
+byId('history-dialog').addEventListener('close', () => {
+  byId('past').querySelectorAll('audio').forEach(player => player.pause());
+  byId('past').replaceChildren();
+});
+byId('use-text').addEventListener('click', () => {
+  setAnswerMode(true);
+  updateSubmit();
+  answer.focus();
+});
+byId('use-media').addEventListener('click', () => {
+  setAnswerMode();
+  updateSubmit();
+});
 answerForm.addEventListener('input', updateSubmit);
 answerForm.addEventListener('submit', event => {
   event.preventDefault();
   if (answerForm.hidden) return;
-  const data = { type: 'answer', token: state.game.token };
-  if (state.game.bonus) {
-    if (!answerForm.elements.choice.value || !answerForm.elements.guess.value) return;
-    data.choice = Number(answerForm.elements.choice.value);
-    data.guess = Number(answerForm.elements.guess.value);
-  } else {
-    data.text = answer.value.trim();
-    if (!data.text) return;
-  }
-  submit('play', data);
+  const draft = draftAnswer();
+  if (draft) submit('play', { type: 'answer', token: state.game.token, ...draft });
 });
 byId('restore-draft').addEventListener('click', () => {
   answer.value = previousDraft;

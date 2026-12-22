@@ -1,0 +1,32 @@
+.sketch {
+  display: block;
+  width: 100%;
+  aspect-ratio: 5 / 3;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px var(--rule);
+  overflow: hidden;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#draw-editor .sketch {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: crosshair;
+  box-shadow: 0 0 0 1px #cbc7c3;
+}
+#draw-editor .sketch:empty {
+  background-image: radial-gradient(#e2dfdc 1px, transparent 1px);
+  background-size: 18px 18px;
+  background-position: center;
+}
+.draw-tools { display: flex; gap: 16px; }
+.draw-tools button { min-width: 44px; }
+#draw-clear { margin-left: auto; color: var(--red); }
+#draw-editor [role="status"] { color: var(--soft); font-size: 14px; }
+.response .sketch { margin-top: 10px; }

@@ -10,6 +10,8 @@
   <link rel="icon" type="image/webp" href="/unicorn.webp">
   <link rel="preload" as="font" type="font/woff2" href="/dm-sans.woff2" crossorigin>
   <link rel="stylesheet" href="/game.css">
+  <link rel="stylesheet" href="/draw.css">
+  <link rel="stylesheet" href="/sound.css">
   <script src="/game.js" type="module"></script>
 </head>
 <body>
@@ -79,6 +81,8 @@
           <button id="browse" type="button" aria-haspopup="dialog">Browse cards</button>
         </div>
         <form id="answer-form" method="post">
+          <div id="draw-editor" hidden></div>
+          <div id="sound-editor" hidden></div>
           <div id="predictions" hidden>
             <fieldset id="choice-options"></fieldset>
             <fieldset id="guess-options"></fieldset>
@@ -93,6 +97,8 @@
             <span id="privacy-note">Revealed after both answer.</span>
             <button id="submit" class="primary" disabled>Lock in</button>
           </div>
+          <button id="use-text" type="button" class="alternative" hidden></button>
+          <button id="use-media" type="button" class="alternative" hidden></button>
         </form>
         <div id="waiting" class="message" role="status" hidden>
           <h2 id="waiting-label"></h2>
@@ -155,6 +161,8 @@
       <button type="button" role="tab" id="source-pdf" data-source="pdf" aria-selected="false" aria-controls="bank-panel" tabindex="-1">Official PDF</button>
       <button type="button" role="tab" id="source-hinge" data-source="hinge" aria-selected="false" aria-controls="bank-panel" tabindex="-1">Hinge</button>
       <button type="button" role="tab" id="source-choice" data-source="choice" aria-selected="false" aria-controls="bank-panel" tabindex="-1">Multiple choice</button>
+      <button type="button" role="tab" id="source-draw" data-source="draw" aria-selected="false" aria-controls="bank-panel" tabindex="-1">Draw</button>
+      <button type="button" role="tab" id="source-sound" data-source="sound" aria-selected="false" aria-controls="bank-panel" tabindex="-1">Sound</button>
     </div>
     <div id="bank-panel" role="tabpanel" aria-labelledby="source-all">
       <div class="bank-tools">

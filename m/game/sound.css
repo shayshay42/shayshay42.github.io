@@ -1,0 +1,28 @@
+#sound-editor {
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  padding: 8px 14px;
+}
+.sound-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#sound-record { gap: 9px; color: var(--red); font-weight: 600; }
+#sound-record::before {
+  content: "";
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: currentColor;
+}
+#sound-record[data-phase="recording"]::before { border-radius: 2px; }
+#sound-record[data-phase="ready"]::before,
+#sound-record[data-phase="preparing"]::before { display: none; }
+#sound-time, #sound-upload, #sound-error { font-size: 14px; }
+#sound-time { color: var(--soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#sound-upload { text-decoration: underline; text-underline-offset: 3px; }
+#sound-preview { display: block; width: 100%; margin: 4px 0 8px; }
+#sound-error { color: var(--red); }
+#sound-error:not(:empty) { padding-bottom: 8px; }

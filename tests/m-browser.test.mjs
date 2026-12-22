@@ -149,9 +149,9 @@ test('the two seats alternate private card selection, lock answers and retain hi
     assert.notEqual(shuffled.token, start.token);
     await s.locator('#browse').click();
     await s.locator('.bank-card').first().waitFor();
-    assert.equal(await s.locator('.bank-card').count(), 120);
+    assert.equal(await s.locator('.bank-card').count(), 140);
     assert.equal(await s.locator('.bank-card[data-status="current"]:disabled').count(), 1);
-    for (const [source, count] of [['pdf', 10], ['choice', 20], ['hinge', 10]]) {
+    for (const [source, count] of [['pdf', 10], ['choice', 20], ['sound', 10], ['draw', 10], ['hinge', 10]]) {
       await s.locator('#source-' + source).click();
       assert.equal(await s.locator('.bank-card').count(), count);
       assert.equal(await s.locator('.bank-card[data-source="' + source + '"]').count(), count);

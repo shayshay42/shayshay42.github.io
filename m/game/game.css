@@ -180,6 +180,8 @@ button:active:enabled { transform: translateY(1px); }
 .answer-actions { margin-top: 14px; }
 #privacy-note, #draft p { color: var(--soft); font-size: 14px; }
 #submit { flex-shrink: 0; }
+.alternative { color: var(--soft); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+.response audio { display: block; width: 100%; margin-top: 8px; }
 #draft { padding: 12px 0 6px; }
 .message { text-align: center; padding: 24px 0 28px; }
 .message h2 { font-size: 19px; margin-bottom: 5px; }
@@ -257,7 +259,7 @@ dialog p.credit { margin-top: 10px; font-size: 12px; color: var(--soft); }
 .sheet header { flex-shrink: 0; }
 #sources {
   display: grid;
-  grid-template-columns: .6fr 1.15fr .8fr 1.5fr;
+  grid-template-columns: 1.2fr 1fr 1fr;
   flex-shrink: 0;
   padding: 3px;
   border-radius: 13px;

@@ -270,6 +270,59 @@ test('both players see shared pick and prediction rates only after each reveal',
   check(67, 33); // Two matching picks in three rounds, two correct guesses out of six.
 });
 
+test('media stays out of shared state, respects the card format and never earns points', () => {
+  const cards = [...deck, ...['draw', 'sound'].map(format => ({
+    id: format, format, text: 'Test ' + format, topic: topics[0], source: 'original'
+  }))];
+  const game = newGame(cards, 'S');
+  const play = (seat, type, fields) => act(game, seat, {
+    type, token: project(game, seat, cards).token, ...fields
+  }, cards);
+  const invalid = fields => {
+    const before = structuredClone(game);
+    assert.throws(() => play('S', 'answer', fields), { status: 400 });
+    assert.deepEqual(game, before);
+  };
+  const drawing = [[0, 0, 900, 540], [1, 32]];
+  const sound = Buffer.alloc(384000, 1).toString('base64');
+  invalid({ drawing });
+  invalid({ sound });
+  for (const format of ['draw', 'sound']) {
+    assert.ok(bank(game, 'S', cards, true).some(card => card.source === format));
+  }
+  play('S', 'choose', { cardId: 'draw' });
+  for (const bad of [[], [[]], [[1]], [[-1, 0]], [[3, 541]], [[0.1, 2]], [['1', 2]],
+    Array(129).fill([1, 1]), [Array(10002).fill(0)]]) invalid({ drawing: bad });
+  invalid({ drawing, text: 'also text' });
+  invalid({ sound });
+  invalid({ text: 'old tab' });
+  invalid({ text: 'description', describe: true });
+  const upload = play('S', 'answer', { drawing });
+  assert.deepEqual(upload.drawing, drawing);
+  assert.deepEqual(game.rounds[0].answers.S, { media: upload.id });
+  assert.ok(!JSON.stringify(project(game, 'M', cards)).includes(upload.id));
+  play('M', 'answer', { describe: true, text: '  My sketch  ' });
+  const first = project(game, 'S', cards).history[0];
+  assert.deepEqual(first.answers, { S: { media: upload.id }, M: { text: 'My sketch' } });
+  assert.equal(first.matched, null);
+  play('S', 'next');
+  play('M', 'next');
+  play('M', 'choose', { cardId: 'sound' });
+  play('M', 'answer', { sound: Buffer.alloc(8000).toString('base64') });
+  invalid({ drawing });
+  invalid({ sound, drawing });
+  invalid({ sound, choice: 0, guess: 1 });
+  for (const bad of ['!', 'YWJj', sound + '?', Buffer.alloc(8001).toString('base64'),
+    Buffer.alloc(384002).toString('base64')]) invalid({ sound: bad });
+  assert.equal(play('S', 'answer', { sound }).sound.length, 384000);
+  const final = project(game, 'M', cards);
+  assert.equal(final.compatibility, null);
+  assert.equal(final.chemistry, null);
+  assert.equal(final.maxScore, 0);
+  assert.ok(!JSON.stringify(game).includes(sound));
+  assert.equal(final.history[1].answers.S.media, final.token + '-S');
+});
+
 test('all ten written rounds survive serialization and never ask for guesses', () => {
   let game = newGame(deck, 'S');
   const seen = new Set();
