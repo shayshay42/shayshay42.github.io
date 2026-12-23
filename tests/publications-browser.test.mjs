@@ -7,7 +7,11 @@ const home = `${base}/index.html`;
 
 // Keep status distinctions and archive links explicit without duplicating article prose.
 const articles = {
-  'qsp-biomarkers': {status: 'Accepted for publication in npj Precision Oncology'},
+  'qsp-biomarkers': {
+    status: 'npj Precision Oncology · Published online',
+    href: 'https://www.nature.com/articles/s41698-026-01802-6',
+    date: '2026-12-16',
+  },
   'diffdose': {status: 'Under review at npj Systems Biology and Applications', href: 'https://doi.org/10.64898/2026.09.07.749974'},
   'latent-space': {status: 'Under review at Nature Computational Science', href: 'https://doi.org/10.64898/2026.03.04.709512'},
   'aistats-submission': {status: 'Under review at AISTATS 2027', date: '2026-10-07'},
