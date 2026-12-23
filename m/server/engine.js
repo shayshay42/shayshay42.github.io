@@ -1,7 +1,7 @@
 import { Buffer } from 'node:buffer';
 import { maxPcmBytes, sampleRate } from '../game/wav.js';
 
-const totalRounds = 10;
+const setSize = 10;
 const depth = { 'Little things': 1, 'Growing up': 1, Stories: 2, 'Getting closer': 3, Us: 3 };
 
 function fail(status, message) {
@@ -34,7 +34,7 @@ function otherSeat(seat) {
 export function newGame(deck, firstPicker) {
   if (firstPicker !== 'S' && firstPicker !== 'M') fail(400, 'Choose a seat first.');
   const ids = deck.map(card => card.id);
-  if (ids.length < totalRounds || new Set(ids).size !== ids.length) {
+  if (ids.length < setSize || new Set(ids).size !== ids.length) {
     fail(500, 'The deck is unavailable.');
   }
   // The first ten prompts are curated. Shuffle within chapters and keep the closing question last.
@@ -71,6 +71,7 @@ export function enableTurns(game, firstSeat) {
 function current(game, seat) {
   if (seat !== 'S' && seat !== 'M') fail(403, 'Choose a seat first.');
   const position = game.position[seat];
+  const totalRounds = game.order.length;
   const number = Math.min(position + 1, totalRounds);
   const round = game.rounds[number - 1];
   const revealed = Boolean(round.answers.S && round.answers.M);
@@ -116,8 +117,14 @@ export function project(game, seat, deck) {
   const score = predictions.reduce((sum, entry) => sum + entry.points, 0);
   const maxScore = predictions.length * 2;
   const card = waitingForPick ? null : cardFor(deck, round.id);
+  const totalRounds = game.order.length;
+  const moreCards = finished ? Math.min(setSize, deck.length - totalRounds) : 0;
   return {
     round: number,
+    totalRounds,
+    moreCards,
+    canContinue: moreCards > 0,
+    lastCard: number === deck.length,
     card,
     token: waitingForPick ? null : round.token,
     picker,
@@ -145,8 +152,9 @@ function unseen(game, deck) {
 
 function replacements(game, deck) {
   const available = unseen(game, deck);
+  if (game.order.length === deck.length) return available;
   // Always leave enough unseen cards to finish the game, even after many shuffles.
-  return available.length > totalRounds - game.rounds.length ? available : [];
+  return available.length > game.order.length - game.rounds.length ? available : [];
 }
 
 export function bank(game, seat, deck, fullBank = false) {
@@ -155,8 +163,8 @@ export function bank(game, seat, deck, fullBank = false) {
   // Older open tabs expect only cards eligible for a fresh draw.
   if (!fullBank) return replacements(game, deck).map(({ id, topic, text }) => ({ id, topic, text }));
   const played = new Set(game.rounds.map(entry => entry.id));
-  return deck.map(({ id, topic, text, source, format }) => ({
-    id, topic, text,
+  return deck.map(({ id, topic, text, source, format, recent }) => ({
+    id, topic, text, recent: Boolean(recent),
     source: format || (source === 'pdf' || source === 'hinge' ? source : 'other'),
     status: id === round.id ? 'current' : played.has(id) ? 'played' : 'available'
   }));
@@ -170,9 +178,35 @@ function drawSpare(game, candidates) {
   return pool[randomIndex(pool.length)].id;
 }
 
+function extend(game, deck) {
+  const count = Math.min(setSize, deck.length - game.rounds.length);
+  if (count <= 0) fail(409, 'You’ve played every card.');
+
+  // Mix all four formats, giving the newest cards priority within each one.
+  const extra = game.order.length % (2 * setSize) ? 'draw' : 'sound';
+  const formats = shuffled(['text', 'text', 'text', 'text', 'choice', 'choice', 'choice', 'draw', 'sound', extra]);
+  const available = shuffled(unseen(game, deck)).sort((a, b) => Number(!!b.recent) - Number(!!a.recent));
+  const ids = [];
+  for (const format of formats) {
+    if (ids.length === count || !available.length) break;
+    const index = available.findIndex(card => (card.format || 'text') === format);
+    ids.push(available.splice(Math.max(0, index), 1)[0].id);
+  }
+  // A card that was passed over is still playable once the unseen pool runs low.
+  if (ids.length < count) {
+    const played = new Set(game.rounds.map(round => round.id));
+    const passed = deck.filter(card => !played.has(card.id) && game.skipped.includes(card.id));
+    ids.push(...shuffled(passed).slice(0, count - ids.length).map(card => card.id));
+    game.skipped = [];
+  }
+  // Finished players already point at the next slot. Leave a slower reader on their reveal.
+  game.order.push(...ids);
+  game.rounds.push(deal(ids[0]));
+}
+
 function advance(game, seat, number, deck) {
   // Whichever player moves on first creates the next round for both.
-  if (number < totalRounds && game.rounds.length === number) {
+  if (number < game.order.length && game.rounds.length === number) {
     const available = unseen(game, deck);
     const planned = game.order[number];
     const id = available.some(card => card.id === planned) ? planned : drawSpare(game, available);
@@ -198,7 +232,7 @@ function validDrawing(strokes) {
   return true;
 }
 
-function answerFor(card, action, turn) {
+function answerFor(card, action, canSwap) {
   const { choice = null, guess = null } = action;
   if (action.drawing !== undefined || action.sound !== undefined) {
     if (action.text !== undefined || choice !== null || guess !== null || action.describe) {
@@ -216,8 +250,8 @@ function answerFor(card, action, turn) {
     }
     fail(400, 'Invalid media for this card. Please try again.');
   }
-  // Only the responder can be stuck on a locked card without the right input device.
-  if ((card.format === 'draw' || card.format === 'sound') && (turn || action.describe !== true)) {
+  // Keep the text fallback available when a media card can't be swapped.
+  if ((card.format === 'draw' || card.format === 'sound') && (canSwap || action.describe !== true)) {
     fail(400, 'Refresh to use the drawing or sound controls for this card.');
   }
   if (card.choices) {
@@ -234,7 +268,13 @@ export function act(game, seat, action, deck) {
   const { round, number, turn, waitingForPick, revealed, finished } = current(game, seat);
   if (!action || typeof action.type !== 'string') fail(400, 'Choose an action.');
   if (waitingForPick) fail(403, 'Wait for the other player to lock in a card.');
-  if (finished || action.token !== round.token) fail(409, 'This card has changed. Refresh to continue.');
+  if (action.token !== round.token) fail(409, 'This card has changed. Refresh to continue.');
+  if (action.type === 'continue') {
+    if (!finished || !revealed) fail(409, 'Finish the current set first.');
+    extend(game, deck);
+    return;
+  }
+  if (finished) fail(409, 'This set is complete.');
   if (action.type === 'next') {
     if (!revealed) fail(409, 'Both answers are needed to continue.');
     advance(game, seat, number, deck);
@@ -243,7 +283,7 @@ export function act(game, seat, action, deck) {
   if (revealed) fail(409, 'This card has already been revealed.');
   if (action.type === 'answer') {
     if (round.answers[seat]) fail(409, 'Your answer has already been submitted.');
-    const answer = answerFor(cardFor(deck, round.id), action, turn);
+    const answer = answerFor(cardFor(deck, round.id), action, turn && number < deck.length);
     if (answer.drawing || answer.sound) {
       // Persist the payload separately so neither polling nor game history carries the bytes.
       const media = round.token + '-' + seat;
@@ -279,6 +319,13 @@ export function act(game, seat, action, deck) {
     id = drawSpare(game, gentler.length ? gentler : available);
   }
   const replacement = deal(id);
-  if (!game.skipped.includes(round.id)) game.skipped.push(round.id);
+  if (game.order.length === deck.length) {
+    // The last set has no spares. Trade places with a later card instead of losing one.
+    const index = game.order.indexOf(id, number);
+    if (index !== -1) game.order[index] = round.id;
+    game.order[number - 1] = id;
+  } else if (!game.skipped.includes(round.id)) {
+    game.skipped.push(round.id);
+  }
   game.rounds[number - 1] = replacement;
 }

@@ -106,7 +106,7 @@ async function deniedAction(page, action, expected) {
   assert.equal(status, expected, action.type + ' should be rejected');
 }
 
-test('the two seats alternate private card selection, lock answers and retain history through recovery', {skip: !stage}, async t => {
+test('both seats retain private turns, history and scores through recovery and another set', {skip: !stage}, async t => {
   const { unstable_dev } = createRequire(join(stage, 'package.json'))('wrangler');
   const worker = await unstable_dev(join(stage, 'server/worker.js'), {
     config: join(stage, 'wrangler.jsonc'), local: true, persist: false, ip: '127.0.0.1', port: 0,
@@ -149,9 +149,14 @@ test('the two seats alternate private card selection, lock answers and retain hi
     assert.notEqual(shuffled.token, start.token);
     await s.locator('#browse').click();
     await s.locator('.bank-card').first().waitFor();
-    assert.equal(await s.locator('.bank-card').count(), 140);
+    assert.equal(await s.locator('.bank-card').count(), 180);
     assert.equal(await s.locator('.bank-card[data-status="current"]:disabled').count(), 1);
-    for (const [source, count] of [['pdf', 10], ['choice', 20], ['sound', 10], ['draw', 10], ['hinge', 10]]) {
+    await s.locator('#topics').getByText('New', {exact: true}).click();
+    assert.equal(await s.locator('.bank-card').count(), 40);
+    assert.equal(await s.locator('.bank-card[data-source="choice"]').count(), 12);
+    assert.equal(await s.locator('.bank-card[data-source="draw"]').count(), 6);
+    assert.equal(await s.locator('.bank-card[data-source="sound"]').count(), 6);
+    for (const [source, count] of [['pdf', 10], ['choice', 32], ['sound', 16], ['draw', 16], ['hinge', 10]]) {
       await s.locator('#source-' + source).click();
       assert.equal(await s.locator('.bank-card').count(), count);
       assert.equal(await s.locator('.bank-card[data-source="' + source + '"]').count(), count);
@@ -191,7 +196,7 @@ test('the two seats alternate private card selection, lock answers and retain hi
       const [picker, partner] = round % 2 ? [s, m] : [m, s];
       const result = quiz[round];
       if (result && round > 1) await chooseFrom(picker, 'choice');
-      if (!result && ([3, 6, 9].includes(round) || await picker.locator('#predictions').isVisible())) {
+      if (!result && ([3, 6, 9].includes(round) || await picker.locator('#answer').isHidden())) {
         await chooseFrom(picker, 'hinge');
       }
       const { seat, game } = await state(picker);
@@ -280,6 +285,9 @@ test('the two seats alternate private card selection, lock answers and retain hi
     for (const page of [s, m]) {
       assert.ok(await page.locator('#score').isHidden());
       await checkScores(page.locator('#final-score'), expected);
+      assert.ok(await page.locator('#keep-going').isVisible());
+      assert.equal(await page.locator('#keep-going').innerText(), 'Keep going');
+      assert.equal(await page.locator('#more-note').innerText(), page === s ? '10 more cards · You pick next' : '10 more cards · S picks next');
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     }
     await m.reload();
@@ -306,6 +314,41 @@ test('the two seats alternate private card selection, lock answers and retain hi
     await replacement.locator('#code').waitFor();
     await unlock(replacement);
     assert.equal((await state(replacement)).seat, 'S');
+
+    // M starts the next set. S still picks the eleventh card, even after recovery.
+    const completed = (await state(replacement)).game;
+    await m.locator('#keep-going').click();
+    await waitingForPick(m, 'S');
+    await sync(replacement);
+    await replacement.locator('#browse').waitFor();
+    for (const page of [replacement, m]) {
+      assert.equal(await page.locator('#round').innerText(), 'Card 11 / 20');
+      assert.ok(await page.locator('#complete').isHidden());
+      await checkScores(page.locator('#score'), expected);
+      const resumed = (await state(page)).game;
+      assert.deepEqual(resumed.history, completed.history);
+      assert.equal(resumed.picker, 'S');
+      assert.equal(resumed.turn, page === replacement);
+      if (resumed.turn) assert.match(resumed.card.id, /^c(14[1-9]|1[5-7]\d|180)$/);
+    }
+    await chooseFrom(replacement, 'hinge');
+    await respond(replacement, 11);
+    await replacement.locator('#waiting').waitFor();
+    await sync(m);
+    await m.locator('#answer-form').waitFor();
+    assert.deepEqual((await state(m)).game.history, completed.history);
+    await respond(m, 11);
+    await m.locator('#reveal').waitFor();
+    assert.equal(await m.locator('#next').innerText(), 'Next card');
+    await replacement.reload();
+    await replacement.locator('#reveal').waitFor();
+    await checkScores(replacement.locator('#score'), expected);
+    const continued = (await state(replacement)).game;
+    assert.deepEqual(continued.history.slice(0, 10), completed.history);
+    assert.equal(continued.history.length, 11);
+    assert.equal(continued.history[10].answers.M.text, 'Private test answer M 11');
+    assert.equal(continued.nextPicker, 'M');
+
     await replacement.locator('#menu').click();
     await replacement.locator('#delete-game').click();
     await replacement.locator('#confirm-delete').click();

@@ -225,9 +225,10 @@ legend { padding: 0; font-weight: 600; }
 .picked-answer { font-size: 19px; font-weight: 600; line-height: 1.35; }
 .picked-answer + .answer-text { margin-top: 6px; }
 .choice-line { font-size: 14px; color: var(--soft); margin-top: 8px; line-height: 1.5; }
-#next-picker { color: var(--soft); text-align: center; margin-top: 18px; font-size: 15px; }
-#next-picker:not([hidden]) + #next { margin-top: 10px; }
-#next, #review { width: 100%; margin-top: 20px; }
+#next-picker, #more-note { color: var(--soft); text-align: center; margin-top: 18px; font-size: 15px; }
+#next, #complete button { width: 100%; margin-top: 20px; }
+#next-picker:not([hidden]) + #next, #complete #keep-going { margin-top: 10px; }
+#complete #review.plain { margin-top: 6px; }
 #complete .card:has(.scores) { padding-bottom: max(56px, 16%); }
 #final-score { margin-top: 16px; font-size: 16px; width: 100%; }
 

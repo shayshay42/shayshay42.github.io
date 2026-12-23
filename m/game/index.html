@@ -114,11 +114,13 @@
 
       <section id="complete" hidden>
         <div class="card">
-          <h2 class="prompt" tabindex="-1">Ten cards later.</h2>
+          <h2 class="prompt" id="finish-title" tabindex="-1"></h2>
           <div id="final-score"></div>
           <img class="signature" src="/unicorn.webp" width="720" height="472" alt="">
         </div>
-        <button id="review" class="primary">Revisit our answers</button>
+        <p id="more-note" hidden></p>
+        <button id="keep-going" class="primary" aria-describedby="more-note" hidden>Keep going</button>
+        <button id="review" class="plain">Revisit our answers</button>
       </section>
     </section>
     <p id="notice" role="alert" hidden></p>

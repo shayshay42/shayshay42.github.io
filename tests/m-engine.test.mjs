@@ -323,7 +323,7 @@ test('media stays out of shared state, respects the card format and never earns 
   assert.equal(final.history[1].answers.S.media, final.token + '-S');
 });
 
-test('all ten written rounds survive serialization and never ask for guesses', () => {
+test('written rounds survive serialization and either player can reopen the finished game for both', () => {
   let game = newGame(deck, 'S');
   const seen = new Set();
   for (let round = 1; round <= 10; round++) {
@@ -355,12 +355,87 @@ test('all ten written rounds survive serialization and never ask for guesses', (
   for (const seat of ['S', 'M']) {
     const result = project(game, seat, deck);
     assert.equal(result.finished, true);
+    assert.equal(result.totalRounds, 10);
+    assert.equal(result.canContinue, true);
     assert.equal(result.score, 0);
     assert.equal(result.maxScore, 0);
     assert.equal(result.compatibility, null);
     assert.equal(result.chemistry, null);
     assert.equal(result.history.length, 10);
     reject(game, seat, 409, 'next');
+  }
+
+  // One tap from the non-picker resumes both seats. A simultaneous tap can't deal twice.
+  const last = project(game, 'S', deck);
+  send(game, 'M', 'continue');
+  reject(game, 'S', 409, 'continue', { token: last.token });
+  assert.equal(game.rounds.length, 11);
+  const picker = project(game, 'S', deck);
+  assert.equal(picker.turn, true);
+  assert.equal(picker.canContinue, false);
+  assert.equal(picker.totalRounds, 20);
+  assert.deepEqual(picker.history, last.history);
+  const waiting = project(game, 'M', deck);
+  assert.equal(waiting.round, 11);
+  assert.equal(waiting.waitingForPick, true);
+  assert.equal(waiting.card, null);
+  assert.equal(waiting.token, null);
+});
+
+test('continuing preserves a slower reveal, cumulative scores and unique cards through a partial final set', () => {
+  const cards = deck.slice(0, 23).map(card => ({ ...card, format: 'choice' }));
+  const game = newGame(cards, 'S');
+  const view = seat => project(game, seat, cards);
+  const play = (seat, type, fields) => act(game, seat, { type, token: view(seat).token, ...fields }, cards);
+  // Leave only four unseen cards after the first ten. The rest must come from skips.
+  for (let i = 0; i < 9; i++) play('S', 'shuffle');
+  const skipped = new Set(game.skipped);
+  const played = new Set();
+  for (let round = 1; round <= cards.length; round++) {
+    const [picker, other] = round % 2 ? ['S', 'M'] : ['M', 'S'];
+    if (round === 21) {
+      const original = view(picker).card.id;
+      play(picker, 'shuffle');
+      assert.notEqual(view(picker).card.id, original);
+      play(picker, 'choose', { cardId: original });
+      assert.equal(view(picker).card.id, original);
+    }
+    const current = view(picker);
+    assert.equal(current.round, round);
+    assert.equal(current.totalRounds, round <= 10 ? 10 : round <= 20 ? 20 : 23);
+    assert.equal(current.nextPicker, round === current.totalRounds ? null : other);
+    assert.equal(current.turn, true);
+    assert.equal(current.canContinue, false);
+    assert.ok(!played.has(current.card.id));
+    played.add(current.card.id);
+    play(picker, 'answer', { choice: 0, guess: 1 });
+    if (round === 11) {
+      assert.equal(view(other).round, 10);
+      assert.equal(view(other).revealed, true);
+      play(other, 'next');
+      assert.equal(view(other).partnerSubmitted, true);
+      assert.deepEqual(view(other).history, current.history);
+      assert.equal(view(other).maxScore, 20);
+    }
+    play(other, 'answer', { choice: 1, guess: 2 });
+    if (round === 10) assert.throws(() => play('S', 'continue'), { status: 409 });
+    play('S', 'next');
+    if (round !== 10) play('M', 'next');
+    if (round === 10 || round === 20) {
+      assert.equal(view('S').canContinue, true);
+      play('S', 'continue');
+      assert.equal(view('S').score, round);
+      assert.equal(view('S').compatibility, 0);
+      assert.equal(view('S').chemistry, 50);
+      if (round === 20) assert.equal([...played].filter(id => skipped.has(id)).length, 6);
+    }
+  }
+  assert.equal(played.size, cards.length);
+  for (const seat of ['S', 'M']) {
+    assert.equal(view(seat).finished, true);
+    assert.equal(view(seat).canContinue, false);
+    assert.equal(view(seat).history.length, cards.length);
+    assert.throws(() => play(seat, 'continue'), { status: 409 });
   }
 });
 

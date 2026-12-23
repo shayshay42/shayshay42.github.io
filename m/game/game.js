@@ -7,7 +7,7 @@ const answerForm = byId('answer-form');
 const bank = byId('bank-dialog');
 const search = byId('search');
 const sourceTabs = [...byId('sources').querySelectorAll('[role="tab"]')];
-const topics = ['All topics', 'Little things', 'Growing up', 'Stories', 'Getting closer', 'Us'];
+const topics = ['All topics', 'New', 'Little things', 'Growing up', 'Stories', 'Getting closer', 'Us'];
 let state;
 let busy = false;
 let polling = false;
@@ -96,7 +96,7 @@ function clearPrivateView() {
   search.value = '';
   byId('recovery-key').value = '';
   byId('recover-form').reset();
-  for (const id of ['answers', 'cards', 'past', 'score', 'round', 'menu-title', 'final-score', 'pick-status', 'next-picker']) {
+  for (const id of ['answers', 'cards', 'past', 'score', 'round', 'menu-title', 'finish-title', 'final-score', 'more-note', 'pick-status', 'next-picker']) {
     byId(id).replaceChildren();
   }
   document.querySelector('.question').textContent = '';
@@ -144,7 +144,7 @@ function setAnswerMode(describe = false) {
   if (describe) editor.pause?.();
   byId('draw-editor').hidden = !drawing || describe;
   byId('sound-editor').hidden = drawing || describe;
-  byId('use-text').hidden = state.game.turn || describe;
+  byId('use-text').hidden = (state.game.turn && !state.game.lastCard) || describe;
   byId('use-text').textContent = drawing ? 'Can’t draw? Describe it' : 'Can’t record? Describe it';
   byId('use-media').hidden = !describe;
   byId('use-media').textContent = drawing ? 'Back to drawing' : 'Back to recording';
@@ -256,7 +256,8 @@ function playView(lastGame) {
   const current = !game.revealed && !game.finished && !game.waitingForPick;
   byId('menu-title').textContent = 'Playing as ' + seat;
   byId('history').disabled = !game.history.length;
-  byId('round').textContent = 'Card ' + game.round + ' / 10';
+  byId('round').textContent = 'Card ' + game.round + ' / ' + game.totalRounds;
+  if (lastGame?.finished && !game.finished) clearNotice();
   const score = byId('score');
   score.hidden = !game.maxScore || game.finished;
   if (!score.hidden) score.replaceChildren(scoresFor(game));
@@ -264,7 +265,7 @@ function playView(lastGame) {
   byId('current').hidden = !current;
   byId('complete').hidden = !game.finished;
   byId('reveal').hidden = !revealed;
-  byId('card-actions').hidden = !game.turn;
+  byId('card-actions').hidden = !game.turn || game.lastCard;
   answerForm.hidden = !current || game.submitted;
   if (fresh || !game.turn) {
     bank.close();
@@ -289,7 +290,12 @@ function playView(lastGame) {
   }
   if (game.finished) {
     byId('answers').replaceChildren();
-    byId('final-score').replaceChildren(game.maxScore ? scoresFor(game, true) : 'Ten stories from each of you.');
+    byId('finish-title').textContent = (game.round === 10 ? 'Ten' : game.round) + ' cards later.';
+    byId('final-score').replaceChildren(game.maxScore ? scoresFor(game, true) : game.round + ' answers each.');
+    byId('keep-going').hidden = byId('more-note').hidden = !game.canContinue;
+    byId('more-note').textContent = game.moreCards + (game.moreCards === 1 ? ' more card' : ' more cards') +
+      (game.picker === seat ? ' · ' + other + ' picks next' : ' · You pick next');
+    byId('review').className = game.canContinue ? 'plain' : 'primary';
     return;
   }
   if (revealed) {
@@ -300,7 +306,7 @@ function playView(lastGame) {
     byId('next-picker').hidden = !game.nextPicker;
     byId('next-picker').textContent = game.nextPicker === seat
       ? 'You choose the next card.' : game.nextPicker ? game.nextPicker + ' chooses the next card.' : '';
-    byId('next').textContent = game.round === 10 ? 'Finish' : 'Next card';
+    byId('next').textContent = game.round === game.totalRounds ? 'Finish' : 'Next card';
     if (!lastGame?.revealed) animate(byId('reveal'), 'flip');
     return;
   }
@@ -399,6 +405,7 @@ async function submit(path, data) {
   clearNotice();
   byId('room').setAttribute('aria-busy', 'true');
   byId('submit').disabled = true;
+  byId('keep-going').disabled = true;
   let recheck = false;
   try {
     const next = await request(path, data);
@@ -415,9 +422,10 @@ async function submit(path, data) {
   } catch (error) {
     if (error.status === 401 && path !== 'unlock' && path !== 'recover') display({ phase: 'locked' });
     notify(error.status ? error.message : 'Couldn’t confirm that. Check your connection and try again.');
-    recheck = error.status === 409 || !error.status;
+    recheck = data.type === 'continue' || error.status === 409 || !error.status;
   } finally {
     busy = false;
+    byId('keep-going').disabled = false;
     answerForm.inert = false;
     byId('room').removeAttribute('aria-busy');
     if (state?.phase === 'play' && !answerForm.hidden && !state.game.revealed && !state.game.finished) updateSubmit();
@@ -442,7 +450,7 @@ function matchingCards() {
   const query = search.value.toLocaleLowerCase().trim();
   return bankCards.filter(card =>
     (source === 'all' || card.source === source) &&
-    (topic === topics[0] || card.topic === topic) &&
+    (topic === topics[0] || (topic === 'New' ? card.recent : card.topic === topic)) &&
     card.text.toLocaleLowerCase().includes(query)
   );
 }
@@ -459,7 +467,7 @@ function renderBank() {
     button.dataset.source = card.source;
     button.dataset.status = card.status;
     button.disabled = card.status !== 'available';
-    let label = card.topic;
+    let label = (card.recent && topic !== 'New' ? 'New · ' : '') + card.topic;
     if (['choice', 'draw', 'sound'].includes(card.source) && source !== card.source) {
       label += ' · ' + byId('source-' + card.source).textContent;
     }
@@ -528,7 +536,8 @@ async function openBank() {
   try {
     const { cards } = await request('bank');
     if (!bank.open || !state.game?.turn || token !== state.game.token) return;
-    bankCards = cards.sort((a, b) => Number(a.status !== 'available') - Number(b.status !== 'available'));
+    bankCards = cards.sort((a, b) => Number(a.status !== 'available') - Number(b.status !== 'available') ||
+      Number(b.recent) - Number(a.recent));
     for (const name of topics) {
       const button = node('button', name);
       button.type = 'button';
@@ -653,6 +662,7 @@ byId('replace').addEventListener('click', () => {
   pendingSwap = undefined;
 });
 byId('next').addEventListener('click', () => submit('play', { type: 'next', token: state.game.token }));
+byId('keep-going').addEventListener('click', () => submit('play', { type: 'continue', token: state.game.token }));
 byId('menu').addEventListener('click', () => showDialog('menu-dialog'));
 byId('score').addEventListener('click', openHistory);
 byId('history').addEventListener('click', openHistory);

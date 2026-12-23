@@ -125,7 +125,7 @@ test('drawings and sounds stay sealed, replay from history and disappear after d
       await picker.locator('#browse').click();
       await picker.locator('.bank-card').first().waitFor();
       await picker.locator('#source-' + format).click();
-      assert.equal(await picker.locator('.bank-card').count(), 10);
+      assert.equal(await picker.locator('.bank-card').count(), 16);
       await picker.locator('.bank-card:enabled').first().click();
       await picker.locator('#bank-dialog').waitFor({state: 'hidden'});
       const current = await game(picker);

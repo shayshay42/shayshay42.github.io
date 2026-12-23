@@ -18,6 +18,8 @@ if (!Array.isArray(deck) || deck.length < 60 ||
     deck.some(card => {
       if (!card.id || !card.text || !card.topic || !card.source) return true;
       if (card.format === 'draw' || card.format === 'sound') return card.choices !== undefined;
+      // Earlier written cards retain options for already completed prediction rounds.
+      if (card.format === undefined && card.choices === undefined) return false;
       return (card.format !== undefined && card.format !== 'choice') ||
         !Array.isArray(card.choices) || card.choices.length !== 4 || new Set(card.choices).size !== 4 ||
         card.choices.some(option => typeof option !== 'string' || !option.trim());
